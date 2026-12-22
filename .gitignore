@@ -21,3 +21,7 @@ web/dist/
 .env.*
 !.env.example
 *.tsbuildinfo
+
+# challenge inputs (kept local, not part of the submission)
+/docs/problem.md
+/dellivery-pack

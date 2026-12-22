@@ -7,6 +7,7 @@
 """
 
 import re
+from datetime import date, timedelta
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -82,7 +83,8 @@ _OPT_OUT_PHRASE = re.compile(
 )
 _ABUSE = re.compile(
     r"\b(idiot|idiots|stupid|useless|nonsense|bloody|shut up|go to hell|worst company|fool|bastard|"
-    r"pagal|bekaar|bekar|bakwas|dimaag mat khao|ullu|kamina|kamine|gadha)\b|"
+    r"pagal|bekaar|bekar|bakwas|dimaag mat khao|ullu|kamina|kamine|gadha|shit|bullshit|madarchod|behenchod|bhenchod)\b|"
+    r"\bfu+c?k\w*|\bf\*+k\w*|\bchutiy\w*|\bbhosd\w*|चूतिया|मादरचोद|बहनचोद|भेनचोद|"
     r"पागल|बेकार|बकवास|परेशान मत|दिमाग मत|பயனற்ற|தொல்லை|முட்டாள்|மடையன்",
     re.I,
 )
@@ -118,7 +120,7 @@ def contains_promise(text: str) -> bool:
 # Rule-based extraction
 # ---------------------------------------------------------------------------
 _NOT_DEV = r"(?<![\u0900-\u097F])"  # Hindi word start (\b does not work well for Devanagari)
-_DAY2 = re.compile(r"day after tomorrow|\bparso\b|\bparson\b|" + _NOT_DEV + r"परसों|நாளை\s*மறுநாள்", re.I)
+_DAY2 = re.compile(r"\bday after\b|\bparso\b|\bparson\b|" + _NOT_DEV + r"परसों|நாளை\s*மறுநாள்", re.I)
 _DAY1 = re.compile(r"\btomorrow\b|\btmrw\b|\bkal\b|" + _NOT_DEV + r"कल(?![\u0900-\u097F])|நாளை", re.I)
 _DAY0 = re.compile(r"\btoday\b|\baaj\b|" + _NOT_DEV + r"आज|இன்று|இன்னைக்கு", re.I)
 _WEEKDAY_WORDS = [
@@ -126,20 +128,43 @@ _WEEKDAY_WORDS = [
     r"thursday|guruvaa?r|गुरुवार|வியாழன்", r"friday|shukravaa?r|शुक्रवार|வெள்ளி", r"saturday|shanivaa?r|शनिवार|சனி",
     r"sunday|ravivaa?r|itvaa?r|रविवार|इतवार|ஞாயிறு",
 ]
+_NUM_WORDS = {"one": 1, "two": 2, "three": 3, "ek": 1, "do": 2, "teen": 3}
+_IN_N_DAYS = re.compile(
+    r"\b(?:in|after)\s+(\d|one|two|three)\s+days?\b|\b(\d|ek|do|teen)\s+din\s+(?:baad|bad|mein)\b|"
+    r"(\d)\s*दिन\s*(?:बाद|में)", re.I,
+)
+_MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+# "24th", "25 dec", "on 24", "24 tarikh". A bare number is too ambiguous (flat numbers, amounts).
+_CAL_DATE = re.compile(
+    r"\b(\d{1,2})(?:st|nd|rd|th)\b|\b(\d{1,2})\s*(?:" + "|".join(_MONTHS) + r")[a-z]*\b|"
+    r"\b(?:on|date)\s+(\d{1,2})\b(?!\s*(?:am|pm|baje|:))|\b(\d{1,2})\s*(?:tarikh|tareekh|tarik)\b|(\d{1,2})\s*तारीख",
+    re.I,
+)
 _SLOTS = [
     ("evening", re.compile(r"\bevening\b|\bshaam\b|\bsham\b|\bnight\b|शाम|மாலை|சாயங்காலம்", re.I)),
     ("afternoon", re.compile(r"\bafternoon\b|\bnoon\b|\bdopahar\b|\bdopehar\b|दोपहर|மதியம்", re.I)),
     ("morning", re.compile(r"\bmorning\b|\bsubah\b|\bsubha\b|सुबह|காலை", re.I)),
 ]
 _PAY_ONLINE = re.compile(
-    r"\bonline\b|\bupi\b|\bgpay\b|\bphonepe\b|\bpaytm\b|\bprepaid\b|payment link|\bpay\b.*\b(link|now|online)\b|"
+    r"\bonline\b|\bupi\b|\bgpay\b|\bphonepe\b|\bpaytm\b|\bprepaid\b|payment link|\b(pay|payment)\b.*\b(link|now|online|card|advance)\b|\bnet ?banking\b|"
     r"ऑनलाइन|भुगतान|ஆன்லைன|செலுத்த",
     re.I,
 )
 _REFUSE = re.compile(
-    r"never ordered|not ordered|didn'?t order|did not order|don'?t want|do not want|dont want|no longer want|"
-    r"\bcancel\b|return it|send it back|nahi chahiye|nahin chahiye|order (hi )?nahi kiya|wapas le|"
-    r"नहीं चाहिए|ऑर्डर नहीं किया|रद्द|वापस ले|வேண்டாம்|ஆர்டர் செய்யவில்லை|ரத்து",
+    r"never ordered|not ordered|didn'?t order|did not order|\bcancel\b|\brefuse[ds]?\b|return it|send it back|"
+    r"order (hi )?nahi kiya|wapas le|ऑर्डर नहीं किया|रद्द|वापस ले|ஆர்டர் செய்யவில்லை|ரத்து",
+    re.I,
+)
+# "Don't want/need it" also appears in "don't need it today, come tomorrow": a day mentioned wins.
+_REFUSE_WEAK = re.compile(
+    r"don'?t want|do not want|no longer want|don'?t need|do not need|not needed|no need|not interested|"
+    r"nahi chahiye|nahin chahiye|nhi chahiye|nahi lena|nahin lena|nhi lena|nahi lunga|nahi lungi|"
+    r"नहीं चाहिए|नहीं लेना|जरूरत नहीं|ज़रूरत नहीं|வேண்டாம்|தேவையில்லை",
+    re.I,
+)
+_AGAIN = re.compile(
+    r"\b(come|deliver|send|try|bring|attempt)\b.*\bagain\b|\bre-?attempt|\bre-?deliver|\bdobara\b|\b(phir|fir) se\b|"
+    r"फिर से|दोबारा|மீண்டும்",
     re.I,
 )
 _OFF_TOPIC = re.compile(
@@ -163,10 +188,27 @@ _PINCODE = re.compile(r"(?<!\d)(\d{5,7})(?!\d)")
 _INTRO = re.compile(r"^.*?\b(it is|it's|full address\s*:|new address\s*(is)?\s*:?|address is|address\s*:)\s*", re.I)
 _LANDMARK_PREFIX = re.compile(r"^(near|landmark|opp\.?|opposite|behind|next to|beside)\s+(.+)$", re.I)
 _LANDMARK_SUFFIX = re.compile(r"^(.+?)\s+(ke paas|ke pass|ke saamne|ke samne|के पास|के सामने|அருகில்|அருகே|எதிரில்)$", re.I)
+_SPACED_PIN = re.compile(r"(?<!\d)([1-9]\d{2})[ -](\d{3})(?!\d)")
+_ADDRESS_INTRO_SEG = re.compile(r"address|\bpata\b|पता|முகவரி|wrong|galat|गलत|தவறு", re.I)
 _PINCODE_LABEL = re.compile(r"^(pincode|pin code|pin|पिनकोड|பின்கோடு)\s*", re.I)
 
 
-def extract_day_offset(text: str, today_weekday: int) -> int | None:
+def _calendar_offset(day: int, today: date) -> int | None:
+    """Days from today to the next date with this day of the month."""
+    for ahead in range(32):
+        if (today + timedelta(days=ahead)).day == day:
+            return ahead
+    return None
+
+
+def extract_day_offset(text: str, today: date) -> int | None:
+    m = _IN_N_DAYS.search(text)
+    if m:
+        n = next(g for g in m.groups() if g)
+        return int(n) if n.isdigit() else _NUM_WORDS[n.lower()]
+    m = _CAL_DATE.search(text)
+    if m and 1 <= int(day := next(g for g in m.groups() if g)) <= 31:
+        return _calendar_offset(int(day), today)
     if _DAY2.search(text):
         return 2
     if _DAY1.search(text):
@@ -175,14 +217,34 @@ def extract_day_offset(text: str, today_weekday: int) -> int | None:
         return 0
     for wd, pattern in enumerate(_WEEKDAY_WORDS):
         if re.search(pattern, text, re.I):
-            return (wd - today_weekday) % 7 or 7
+            return (wd - today.weekday()) % 7 or 7
     return None
+
+
+_CLOCK = re.compile(r"\b(\d{1,2})(?::[0-5]\d)?\s*(am|pm|a\.m\.?|p\.m\.?)(?!\w)", re.I)
+_BAJE = re.compile(r"\b(\d{1,2})(?::[0-5]\d)?\s*(?:baje|बजे|மணி)", re.I)
+
+
+def _slot_for_hour(hour: int) -> str | None:
+    if 0 <= hour < 12:
+        return "morning"
+    if hour < 16:
+        return "afternoon"
+    return "evening" if hour < 24 else None
 
 
 def extract_slot(text: str) -> str | None:
     for slot, pattern in _SLOTS:
         if pattern.search(text):
             return slot
+    m = _CLOCK.search(text)
+    if m:
+        h = int(m.group(1)) % 12
+        return _slot_for_hour(h + 12 if m.group(2).lower().startswith("p") else h)
+    m = _BAJE.search(text)
+    if m:  # no am/pm: people mean daytime hours, so 1-7 is afternoon/evening
+        h = int(m.group(1))
+        return _slot_for_hour(h + 12 if 1 <= h <= 7 else h)
     return None
 
 
@@ -215,13 +277,16 @@ def extract_address(text: str) -> tuple[str | None, str | None, str | None]:
             landmark = ls.group(1).strip()
             continue
         seg = _PINCODE_LABEL.sub("", seg)
+        if not parts and not re.search(r"\d", seg) and _ADDRESS_INTRO_SEG.search(seg):
+            continue  # "my address is wrong, flat 302, ..."
         if landmark is None:  # address parts come before the landmark
             parts.append(seg)
     line1 = ", ".join(parts) if parts and any(_LINE1_HINT.search(p) for p in parts) else None
     return line1, landmark, pincode
 
 
-def extract_rules(text: str, today_weekday: int, current_language: str | None = None) -> Extraction:
+def extract_rules(text: str, today: date, current_language: str | None = None) -> Extraction:
+    text = _SPACED_PIN.sub(r"\1\2", text)  # "400 001" -> "400001"
     lang = detect_language(text, current_language)
     e = Extraction(intent="unclear", language=lang)  # type: ignore[arg-type]
     if is_opt_out(text):
@@ -236,12 +301,15 @@ def extract_rules(text: str, today_weekday: int, current_language: str | None = 
     if _REFUSE.search(text):
         e.intent = "refuse"
         return e
+    day = extract_day_offset(text, today)
+    slot = extract_slot(text)
+    if _REFUSE_WEAK.search(text) and day is None and slot is None:
+        e.intent = "refuse"
+        return e
     if _OFF_TOPIC.search(text):
         e.intent = "off_topic"
         return e
 
-    day = extract_day_offset(text, today_weekday)
-    slot = extract_slot(text)
     has_pin = bool(_PINCODE.search(text))
     if has_pin or _ADDRESS_WORDS.search(text):
         line1, landmark, pincode = extract_address(text)
@@ -252,7 +320,7 @@ def extract_rules(text: str, today_weekday: int, current_language: str | None = 
     if _PAY_ONLINE.search(text) and day is None:
         e.intent = "pay_online"
         return e
-    if day is not None or slot is not None:
+    if day is not None or slot is not None or _AGAIN.search(text):
         e.intent = "reschedule"
         e.day_offset, e.slot = day, slot  # type: ignore[assignment]
         return e

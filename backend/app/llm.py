@@ -49,7 +49,7 @@ class RulesProvider:
     name = "rules"
 
     def extract(self, ctx: ExtractContext) -> tuple[Extraction, Usage]:
-        return extract_rules(ctx.text, ctx.today.weekday(), ctx.current_language), Usage()
+        return extract_rules(ctx.text, ctx.today, ctx.current_language), Usage()
 
 
 SYSTEM_PROMPT = """You read one WhatsApp message from an Indian e-commerce customer whose cash-on-delivery parcel \
@@ -71,8 +71,10 @@ Intents:
 
 Fields:
 - day_offset: days from today. today=0, tomorrow/kal/कल/நாளை=1, day after tomorrow/parso/परसों/நாளை மறுநாள்=2. \
-For a weekday name, count from today's date given below. Leave null if no day is mentioned.
-- slot: morning (subah/सुबह/காலை), afternoon (dopahar/दोपहर/மதியம்), evening (shaam/शाम/மாலை).
+"In 2 days"/"2 din baad"=2. For a weekday name or a date ("24th", "25 Dec"), count from today's date given \
+below. Leave null if no day is mentioned.
+- slot: morning (subah/सुबह/காலை, before 12:00), afternoon (dopahar/दोपहर/மதியம், 12:00-16:00), evening \
+(shaam/शाम/மாலை, from 16:00). A clock time maps by hour; "5 baje" without am/pm means 5 pm.
 - line1: house/flat/plot number + building + street/area exactly as written, joined with ", ". Exclude the \
 landmark, city and pincode. Example: "Flat 302, Shanti Apartments, Sector 21".
 - landmark: only the landmark name, e.g. "SBI ATM" from "near SBI ATM" / "SBI ATM ke paas" / "SBI ATM के पास".

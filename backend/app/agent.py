@@ -23,6 +23,10 @@ ACTIVE_STATES = (COLLECTING, CONFIRMING)
 MAX_DAYS_AHEAD = 3
 SLOT_END_HOUR = {"morning": 12, "afternoon": 16, "evening": 20}
 RESCUE_ACTIONS = ("reattempt", "address", "prepaid")  # outcomes that save the delivery
+YES_MEANS = {  # COD_NOT_READY offers two options, so a bare "yes" there stays unclear
+    "CUSTOMER_NOT_REACHABLE": "reschedule", "FUTURE_DELIVERY_REQUESTED": "reschedule",
+    "CUSTOMER_REFUSED": "reschedule", "ADDRESS_ISSUE": "address_change",
+}
 
 
 @dataclass
@@ -235,7 +239,8 @@ def decide(state: str, pending: dict[str, Any], unclear_count: int, e: Extractio
         if pending.get("action"):
             st, reply = advance(pending, ctx)
             return Step(st, pending, [reply])
-        e = e.model_copy(update={"intent": "unclear"})
+        # "Yes" to the opening question means "yes, I still want it": start the matching outcome.
+        e = e.model_copy(update={"intent": YES_MEANS.get(ctx.reason_code, "unclear")})
 
     if e.intent == "confirm_no":
         if state == CONFIRMING:

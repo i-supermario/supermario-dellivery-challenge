@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 
 import pytest
 
@@ -18,6 +18,8 @@ from app.nlu import (
 )
 from app.privacy import mask
 from app.templates import LANGS, T
+
+MONDAY = date(2026, 12, 21)
 
 MON_10 = datetime(2026, 12, 21, 10, 0, tzinfo=IST)
 SAT_10 = datetime(2026, 12, 26, 10, 0, tzinfo=IST)
@@ -158,11 +160,49 @@ def test_address_parsing_variants():
 
 
 def test_rules_understand_relative_days():
-    assert extract_rules("parso subah theek hai", 0).day_offset == 2
-    assert extract_rules("நாளை மறுநாள் மாலை", 0).day_offset == 2
-    assert extract_rules("कल शाम को भेज दीजिए", 0).model_dump(include={"day_offset", "slot"}) == {"day_offset": 1, "slot": "evening"}
-    assert extract_rules("What is the cricket score today?", 0).intent == "off_topic"
+    assert extract_rules("parso subah theek hai", MONDAY).day_offset == 2
+    assert extract_rules("நாளை மறுநாள் மாலை", MONDAY).day_offset == 2
+    assert extract_rules("कल शाम को भेज दीजिए", MONDAY).model_dump(include={"day_offset", "slot"}) == {"day_offset": 1, "slot": "evening"}
+    assert extract_rules("What is the cricket score today?", MONDAY).intent == "off_topic"
 
+
+
+@pytest.mark.parametrize("text,day,slot", [
+    ("deliver on 24th please", 3, None),  # MONDAY is the 21st
+    ("send it on 25 dec morning", 4, "morning"),
+    ("2 din baad bhej do", 2, None),
+    ("in two days, 2 pm", 2, "afternoon"),
+    ("I will be home after 6 pm tomorrow", 1, "evening"),
+    ("kal 5 baje ke baad aana", 1, "evening"),
+    ("Tomorrow 10am", 1, "morning"),
+    ("can't do tomorrow, day after works", 2, None),
+    ("I don't need it today, come tomorrow", 1, None),
+    ("I was in the bathroom, come again", None, None),
+])
+def test_rules_understand_dates_times_and_retries(text, day, slot):
+    e = extract_rules(text, MONDAY)
+    assert (e.intent, e.day_offset, e.slot) == ("reschedule", day, slot)
+
+
+@pytest.mark.parametrize("text", ["I refuse this parcel", "no I dont need it anymore", "Mujhe ye parcel nahi lena",
+                                  "not interested", "எனக்கு இது தேவையில்லை"])
+def test_rules_understand_refusals(text):
+    assert extract_rules(text, MONDAY).intent == "refuse"
+
+
+def test_rules_misc_variants():
+    assert extract_rules("fuck off", MONDAY).intent == "abuse"
+    assert extract_rules("Can I pay by card?", MONDAY).intent == "pay_online"
+    e = extract_rules("pincode is 400 001", MONDAY)
+    assert (e.intent, e.pincode) == ("address_change", "400001")
+    e = extract_rules("my address is wrong, flat 302, Sunrise apartments, MG Road, 560001", MONDAY)
+    assert (e.line1, e.pincode) == ("flat 302, Sunrise apartments, MG Road", "560001")
+
+
+def test_yes_to_still_want_it_asks_for_a_day():
+    e = extract_rules("yes please deliver", MONDAY)
+    step = agent.decide(agent.COLLECTING, {}, 0, e, "yes please deliver", ctx("CUSTOMER_REFUSED"))
+    assert step.pending == {"action": "reattempt", "awaiting": "date"} and step.replies[0].key == "ask_day"
 
 def test_pii_masking():
     text = "I am Ravi Kumar, call 9876543210 or +91 98765 43210, mail ravi@x.com"
