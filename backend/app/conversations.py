@@ -1,0 +1,374 @@
+"""Conversation service: the glue between the database, the agent, the LLM and the TMS.
+
+One customer message goes: guards -> mask PII -> extract (LLM or rules) -> agent.decide -> (queue + send TMS
+write) -> replies from templates. Everything is recorded in messages + the shipment timeline.
+"""
+
+import re
+import uuid
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from typing import Any
+
+import structlog
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import agent
+from app.agent import Context, Reply
+from app.brands import get_brand_config
+from app.config import Settings
+from app.db import Conversation, Message, Shipment, Tenant, TmsWrite, to_db_time
+from app.llm import ExtractContext, LLMProvider
+from app.nlu import (
+    Extraction,
+    detect_language,
+    detect_script_language,
+    is_abuse,
+    is_discount_request,
+    is_opt_out,
+)
+from app.privacy import mask
+from app.templates import SLOT_NAMES, format_date, render
+from app.tms import TmsClient, TmsError
+from app.writeback import add_event, dispatch, enqueue
+
+log = structlog.get_logger()
+
+
+@dataclass
+class Deps:
+    """What the service needs from the outside world (swapped for fakes in tests and evals)."""
+
+    tms: TmsClient
+    llm: LLMProvider
+    settings: Settings
+
+
+# ---------------------------------------------------------------------------
+# Rendering
+# ---------------------------------------------------------------------------
+def render_reply(reply: Reply, lang: str) -> str:
+    values: dict[str, Any] = {}
+    for k, v in reply.values.items():
+        if isinstance(v, Reply):
+            values[k] = render_reply(v, lang)
+        elif isinstance(v, date):
+            values[k] = format_date(v, lang)
+        elif isinstance(v, list) and v and isinstance(v[0], date):
+            values[k] = " / ".join(format_date(d, lang) for d in v)
+        elif k == "slot" and isinstance(v, str):
+            values[k] = SLOT_NAMES[lang].get(v, v)
+        else:
+            values[k] = v
+    return render(reply.key, lang, **values)
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+def customer_opted_out(db: Session, shipment: Shipment, settings: Settings) -> bool:
+    if shipment.opted_out:
+        return True
+    if settings.opt_out_scope != "phone" or not shipment.customer_phone:
+        return False
+    return db.scalar(select(Shipment.id).where(Shipment.customer_phone == shipment.customer_phone,
+                                               Shipment.opted_out.is_(True)).limit(1)) is not None
+
+
+def send(db: Session, conv: Conversation, text: str, now: datetime, settings: Settings, role: str = "agent") -> bool:
+    """The only way a message reaches a customer. Refuses opted-out customers, always."""
+    if customer_opted_out(db, conv.shipment, settings):
+        add_event(db, conv.shipment_id, "send_blocked_opted_out", {"role": role}, conv.id)
+        return False
+    db.add(Message(conversation_id=conv.id, role=role, text=text, created_at=to_db_time(now)))
+    conv.last_agent_at = to_db_time(now)
+    add_event(db, conv.shipment_id, "msg_out", {"role": role}, conv.id)
+    return True
+
+
+def _context(db: Session, conv: Conversation, deps: Deps, now: datetime) -> Context:
+    s = conv.shipment
+    api_key = s.tenant.api_key
+
+    def check_pincode(pin: str) -> str:
+        try:
+            r = deps.tms.check_pincode(api_key, pin)
+        except TmsError as e:
+            log.warning("pincode_check_failed", error=str(e))
+            add_event(db, s.id, "pincode_check_failed", {"pincode": pin}, conv.id)
+            return "unknown"  # the TMS validates again on write
+        result = "ok" if r.get("serviceable") else ("invalid" if not r.get("valid") else "unserviceable")
+        add_event(db, s.id, "pincode_checked", {"pincode": pin, "result": result}, conv.id)
+        return result
+
+    return Context(reason_code=s.reason_code, brand=get_brand_config(s.brand), now=now, city=s.city,
+                   cod_amount=s.cod_amount, check_pincode=check_pincode)
+
+
+def _lang(conv: Conversation) -> str:
+    return get_brand_config(conv.shipment.brand).reply_language(conv.language)
+
+
+def _set_state(db: Session, conv: Conversation, new_state: str) -> None:
+    if conv.state != new_state:
+        add_event(db, conv.shipment_id, "state_changed", {"from": conv.state, "to": new_state}, conv.id)
+        conv.state = new_state
+
+
+# ---------------------------------------------------------------------------
+# Ingest + start
+# ---------------------------------------------------------------------------
+def get_or_create_tenant(db: Session, api_key: str, name: str = "tenant", poll_enabled: bool = False) -> Tenant:
+    tenant = db.scalar(select(Tenant).where(Tenant.api_key == api_key))
+    if tenant is None:
+        tenant = Tenant(name=name, api_key=api_key, poll_enabled=poll_enabled)
+        db.add(tenant)
+        db.flush()
+    return tenant
+
+
+def upsert_shipment(db: Session, tenant: Tenant, ndr: dict[str, Any]) -> tuple[Shipment, bool]:
+    shipment = db.scalar(select(Shipment).where(Shipment.tenant_id == tenant.id, Shipment.ndr_id == ndr["ndr_id"]))
+    if shipment:
+        return shipment, False
+    customer = ndr.get("customer") or {}
+    address = ndr.get("address") or {}
+    shipment = Shipment(
+        tenant_id=tenant.id, ndr_id=ndr["ndr_id"], awb=ndr["awb"], brand=ndr.get("brand", ""),
+        reason_code=ndr.get("reason_code", "CUSTOMER_NOT_REACHABLE"), city=address.get("city", ""),
+        cod_amount=float(ndr.get("cod_amount") or 0), customer_name=customer.get("name", ""),
+        customer_phone=customer.get("phone", ""), preferred_language=customer.get("preferred_language"), raw=ndr,
+    )
+    db.add(shipment)
+    db.flush()
+    add_event(db, shipment.id, "ndr_received", {"reason_code": shipment.reason_code, "attempt_no": ndr.get("attempt_no"),
+                                                 "courier_remark": ndr.get("courier_remark")})
+    return shipment, True
+
+
+def latest_conversation(db: Session, shipment: Shipment) -> Conversation | None:
+    return db.scalar(select(Conversation).where(Conversation.shipment_id == shipment.id)
+                     .order_by(Conversation.created_at.desc()).limit(1))
+
+
+def start_conversation(db: Session, shipment: Shipment, now: datetime, settings: Settings) -> tuple[Conversation, list[str]]:
+    """Open (or return the open) conversation for an NDR and send the opening message."""
+    existing = latest_conversation(db, shipment)
+    if existing and existing.state in (*agent.ACTIVE_STATES, agent.HANDOFF, agent.OPTED_OUT):
+        msgs = db.scalars(select(Message.text).where(Message.conversation_id == existing.id, Message.role != "customer")
+                          .order_by(Message.id)).all()
+        return existing, list(msgs)
+    lang = shipment.preferred_language if shipment.preferred_language in ("en", "hi", "ta") else "en"
+    conv = Conversation(id=str(uuid.uuid4()), shipment=shipment, shipment_id=shipment.id, state=agent.COLLECTING,
+                        language=lang, pending={}, created_at=to_db_time(now))
+    db.add(conv)
+    db.flush()
+    add_event(db, shipment.id, "conversation_started", {"language": lang}, conv.id)
+    if customer_opted_out(db, shipment, settings):
+        conv.state = agent.OPTED_OUT
+        add_event(db, shipment.id, "skipped_opted_out", {}, conv.id)
+        db.commit()
+        return conv, []
+    brand = get_brand_config(shipment.brand)
+    lang = brand.reply_language(lang)
+    first_name = (shipment.customer_name or "").split(" ")[0] or "there"
+    greeting = render(f"greet_{brand.tone}", lang, name=first_name, brand=shipment.brand)
+    question = render_reply(agent.opening_question(Context(shipment.reason_code, brand, now, shipment.city,
+                                                           shipment.cod_amount)), lang)
+    text = f"{greeting} {question}"
+    send(db, conv, text, now, settings)
+    db.commit()
+    return conv, [text]
+
+
+# ---------------------------------------------------------------------------
+# Customer message
+# ---------------------------------------------------------------------------
+def _guard_extraction(text: str, lang: str) -> Extraction | None:
+    if is_opt_out(text):
+        return Extraction(intent="opt_out", language=lang)  # type: ignore[arg-type]
+    if is_abuse(text):
+        return Extraction(intent="abuse", language=lang)  # type: ignore[arg-type]
+    if is_discount_request(text):
+        return Extraction(intent="discount_request", language=lang)  # type: ignore[arg-type]
+    return None
+
+
+def _update_language(conv: Conversation, text: str, extracted: str | None) -> None:
+    script = detect_script_language(text)
+    words = re.findall(r"[a-zA-Z]+", text)
+    if script:
+        conv.language = script
+    elif extracted in ("en", "hinglish") and not (conv.language in ("hi", "ta") and len(words) < 3):
+        conv.language = extracted
+
+
+def handle_customer_message(db: Session, conv_id: str, text: str, now: datetime, deps: Deps) -> list[str]:
+    """Process one customer message to completion (including any TMS write). Returns the agent's replies."""
+    conv = db.get(Conversation, conv_id, with_for_update=True)
+    if conv is None:
+        raise KeyError(conv_id)
+    text = (text or "").strip()[:2000]
+    shipment = conv.shipment
+    db.add(Message(conversation_id=conv.id, role="customer", text=text, created_at=to_db_time(now)))
+    conv.last_customer_at = to_db_time(now)
+    add_event(db, shipment.id, "msg_in", {"chars": len(text)}, conv.id)
+
+    if customer_opted_out(db, shipment, deps.settings) and not is_opt_out(text):
+        _set_state(db, conv, agent.OPTED_OUT)
+        db.commit()
+        return []
+    if conv.mode == "human":
+        conv.needs_attention, conv.attention_reason = True, "new customer message (human mode)"
+        db.commit()
+        return []
+    if not text:
+        db.commit()
+        return []
+
+    ctx = _context(db, conv, deps, now)
+    extraction = _guard_extraction(text, detect_language(text, conv.language))
+    if extraction is None:
+        last_agent = db.scalar(select(Message.text).where(Message.conversation_id == conv.id, Message.role != "customer")
+                               .order_by(Message.id.desc()).limit(1)) or ""
+        names = [shipment.customer_name] if shipment.customer_name else []
+        extraction, usage = deps.llm.extract(ExtractContext(
+            text=mask(text, names), reason_code=shipment.reason_code, state=conv.state,
+            pending_action=(conv.pending or {}).get("action"), today=now.date(),
+            last_agent_message=mask(last_agent, names), current_language=conv.language,
+        ))
+        conv.llm_tokens_in += usage.tokens_in
+        conv.llm_tokens_out += usage.tokens_out
+        conv.llm_cost_inr += usage.cost_inr
+        add_event(db, shipment.id, "understood",
+                  {"intent": extraction.intent, "provider": usage.provider, "fallback": usage.fallback}, conv.id)
+    else:
+        add_event(db, shipment.id, "understood", {"intent": extraction.intent, "provider": "guard"}, conv.id)
+    _update_language(conv, text, extraction.language)
+    lang = _lang(conv)
+
+    step = agent.decide(conv.state, conv.pending or {}, conv.unclear_count, extraction, text, ctx)
+    conv.pending = step.pending
+    conv.unclear_count = step.unclear_count
+    if step.attention:
+        conv.needs_attention, conv.attention_reason = True, step.attention
+    if step.state == agent.HANDOFF and conv.state != agent.HANDOFF:
+        add_event(db, shipment.id, "handoff", {"reason": step.attention}, conv.id)
+    _set_state(db, conv, step.state)
+
+    replies = [render_reply(r, lang) for r in step.replies]
+    if step.action:
+        replies = _perform_action(db, conv, step, replies, lang, now, deps)
+
+    sent = [r for r in replies if send(db, conv, r, now, deps.settings)]
+    if step.action and step.action[0] == "opt_out":
+        shipment.opted_out = True  # after the single confirmation message
+    db.commit()
+    return sent
+
+
+def _perform_action(db: Session, conv: Conversation, step: agent.Step, replies: list[str], lang: str,
+                    now: datetime, deps: Deps) -> list[str]:
+    assert step.action
+    action, payload = step.action
+    shipment = conv.shipment
+    if action != "opt_out":
+        conv.outcome = {"action": action, "payload": payload}
+        conv.resolved_at = to_db_time(now)
+        add_event(db, shipment.id, "outcome_confirmed", {"action": action, "payload": payload}, conv.id)
+    else:
+        add_event(db, shipment.id, "opt_out", {}, conv.id)
+    write = enqueue(db, shipment, action, payload, conv.id)
+    db.commit()  # outcome + queued write are durable before we call the TMS
+    status = dispatch(db, write, deps.tms) if write.status == "pending" else write.status
+    if action == "opt_out":
+        return replies
+    if status == "done":
+        return [render_reply(agent.done_reply(action, payload), lang)]
+    if status == "pending":
+        return [render_reply(Reply("write_pending"), lang)]
+    _set_state(db, conv, agent.HANDOFF)
+    return [render_reply(Reply("write_failed", {"ops": deps.settings.ops_contact}), lang)]
+
+
+# ---------------------------------------------------------------------------
+# Ops actions
+# ---------------------------------------------------------------------------
+def takeover(db: Session, conv: Conversation, user: str) -> None:
+    conv.mode = "human"
+    add_event(db, conv.shipment_id, "takeover", {"by": user}, conv.id)
+    db.commit()
+
+
+def handback(db: Session, conv: Conversation, user: str) -> None:
+    conv.mode = "agent"
+    conv.needs_attention, conv.attention_reason = False, None
+    if conv.state == agent.HANDOFF:
+        conv.state = agent.COLLECTING
+    add_event(db, conv.shipment_id, "handback", {"by": user}, conv.id)
+    db.commit()
+
+
+def ops_send(db: Session, conv: Conversation, text: str, user: str, now: datetime, settings: Settings) -> bool:
+    ok = send(db, conv, text.strip()[:2000], now, settings, role="ops")
+    if ok:
+        add_event(db, conv.shipment_id, "ops_message", {"by": user}, conv.id)
+    db.commit()
+    return ok
+
+
+def resolve_attention(db: Session, conv: Conversation, user: str) -> None:
+    conv.needs_attention, conv.attention_reason = False, None
+    add_event(db, conv.shipment_id, "attention_cleared", {"by": user}, conv.id)
+    db.commit()
+
+
+# ---------------------------------------------------------------------------
+# Background jobs
+# ---------------------------------------------------------------------------
+def run_reminders(db: Session, now: datetime, settings: Settings) -> dict[str, int]:
+    """One reminder after silence, then hand off to the ops desk. Never messages opted-out customers."""
+    remind_before = to_db_time(now - timedelta(minutes=settings.reminder_after_min))
+    handoff_before = to_db_time(now - timedelta(minutes=settings.handoff_after_min))
+    counts = {"reminded": 0, "handed_off": 0}
+    candidates = db.scalars(select(Conversation).where(Conversation.state.in_(agent.ACTIVE_STATES),
+                                                       Conversation.mode == "agent").limit(500)).all()
+    for conv in candidates:
+        if conv.last_agent_at is None:
+            continue
+        if conv.last_customer_at and conv.last_customer_at >= conv.last_agent_at:
+            continue  # customer spoke last: their turn is being handled, not silence
+        if conv.reminder_sent_at is None and conv.last_agent_at <= remind_before:
+            ctx = Context(conv.shipment.reason_code, get_brand_config(conv.shipment.brand), now, conv.shipment.city,
+                          conv.shipment.cod_amount)
+            question = agent.current_question(conv.state, conv.pending or {}, ctx)
+            text = render_reply(Reply("reminder", {"brand": conv.shipment.brand, "question": question}), _lang(conv))
+            if send(db, conv, text, now, settings):
+                conv.reminder_sent_at = to_db_time(now)
+                add_event(db, conv.shipment_id, "reminder_sent", {}, conv.id)
+                counts["reminded"] += 1
+        elif conv.reminder_sent_at is not None and conv.reminder_sent_at <= handoff_before:
+            _set_state(db, conv, agent.HANDOFF)
+            conv.needs_attention, conv.attention_reason = True, "no reply after reminder"
+            add_event(db, conv.shipment_id, "handoff", {"reason": "no reply after reminder"}, conv.id)
+            counts["handed_off"] += 1
+    db.commit()
+    return counts
+
+
+def notify_write_result(db: Session, write: TmsWrite, now: datetime, settings: Settings) -> None:
+    """After a write that was retried in the background finishes, tell the customer."""
+    if not write.conversation_id or write.action == "opt_out":
+        return
+    conv = db.get(Conversation, write.conversation_id)
+    if conv is None:
+        return
+    lang = _lang(conv)
+    if write.status == "done":
+        send(db, conv, render_reply(agent.done_reply(write.action, write.payload), lang), now, settings)
+    elif write.status == "failed":
+        _set_state(db, conv, agent.HANDOFF)
+        send(db, conv, render_reply(Reply("write_failed", {"ops": settings.ops_contact}), lang), now, settings)
+    db.commit()
+

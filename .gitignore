@@ -1,0 +1,22 @@
+# local tooling
+/.claude
+.DS_Store
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+*.db
+*.db-journal
+
+# node / frontend build
+node_modules/
+web/dist/
+
+# secrets
+.env
+.env.*
+!.env.example

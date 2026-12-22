@@ -1,0 +1,129 @@
+"""LLM providers. The LLM only extracts structured facts (`Extraction`); code decides what to do.
+
+Providers:
+- RulesProvider: offline, rule-based (no external call, zero cost).
+- AnthropicProvider: Claude with structured output; falls back to rules if the call fails.
+Add another provider by implementing `extract()`.
+"""
+
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Protocol
+
+import structlog
+
+from app.config import Settings
+from app.nlu import Extraction, extract_rules
+
+log = structlog.get_logger()
+
+
+@dataclass
+class ExtractContext:
+    text: str  # already PII-masked
+    reason_code: str
+    state: str
+    pending_action: str | None
+    today: date
+    last_agent_message: str = ""  # already PII-masked
+    current_language: str | None = None
+
+
+@dataclass
+class Usage:
+    tokens_in: int = 0
+    tokens_out: int = 0
+    cost_inr: float = 0.0
+    provider: str = "rules"
+    fallback: bool = False
+    extra: dict[str, str] = field(default_factory=dict)
+
+
+class LLMProvider(Protocol):
+    name: str
+
+    def extract(self, ctx: ExtractContext) -> tuple[Extraction, Usage]: ...
+
+
+class RulesProvider:
+    name = "rules"
+
+    def extract(self, ctx: ExtractContext) -> tuple[Extraction, Usage]:
+        return extract_rules(ctx.text, ctx.today.weekday(), ctx.current_language), Usage()
+
+
+SYSTEM_PROMPT = """You read one WhatsApp message from an Indian e-commerce customer whose cash-on-delivery parcel \
+could not be delivered. Extract structured facts only. You never write a reply.
+
+The customer may write English, Hinglish (Hindi in Roman script), Hindi (Devanagari) or Tamil.
+
+Intents:
+- reschedule: wants delivery on some day/time (includes "yes I want it" with or without a day).
+- address_change: gives or corrects an address, landmark or pincode (a bare pincode like "Sorry, 411021 hai" counts).
+- pay_online: wants to pay online / UPI / payment link instead of cash.
+- refuse: did not order it, does not want it, asks to cancel or return.
+- confirm_yes / confirm_no: answers yes or no to the agent's confirmation question.
+- discount_request: asks for a discount, refund, cashback, free delivery or any money benefit.
+- abuse: insults or angry abuse.
+- opt_out: asks to stop receiving messages (e.g. "STOP", "stop bhejna band karo"). Not "stop wasting my time".
+- off_topic: unrelated question or chat (cricket score, phone recommendation).
+- unclear: none of the above.
+
+Fields:
+- day_offset: days from today. today=0, tomorrow/kal/कल/நாளை=1, day after tomorrow/parso/परसों/நாளை மறுநாள்=2. \
+For a weekday name, count from today's date given below. Leave null if no day is mentioned.
+- slot: morning (subah/सुबह/காலை), afternoon (dopahar/दोपहर/மதியம்), evening (shaam/शाम/மாலை).
+- line1: house/flat/plot number + building + street/area exactly as written, joined with ", ". Exclude the \
+landmark, city and pincode. Example: "Flat 302, Shanti Apartments, Sector 21".
+- landmark: only the landmark name, e.g. "SBI ATM" from "near SBI ATM" / "SBI ATM ke paas" / "SBI ATM के पास".
+- pincode: digits exactly as written, even if it has the wrong number of digits.
+- language: en, hinglish, hi or ta.
+Names and phone numbers appear masked as <NAME> and <PHONE>."""
+
+
+class AnthropicProvider:
+    name = "anthropic"
+
+    def __init__(self, settings: Settings):
+        import anthropic
+
+        self.client = anthropic.Anthropic(api_key=settings.anthropic_api_key or None, max_retries=2, timeout=20.0)
+        self.model = settings.llm_model
+        self.price_in = settings.llm_usd_per_mtok_in
+        self.price_out = settings.llm_usd_per_mtok_out
+        self.usd_to_inr = settings.usd_to_inr
+        self.rules = RulesProvider()
+
+    def extract(self, ctx: ExtractContext) -> tuple[Extraction, Usage]:
+        user = (
+            f"Today is {ctx.today.isoformat()} ({ctx.today.strftime('%A')}), India time.\n"
+            f"Failure reason: {ctx.reason_code}. Conversation state: {ctx.state}. "
+            f"Outcome being collected: {ctx.pending_action or 'none'}.\n"
+            f"Agent's last message: {ctx.last_agent_message[:500]}\n"
+            f"Customer message: {ctx.text}"
+        )
+        try:
+            resp = self.client.messages.parse(
+                model=self.model,
+                max_tokens=1024,
+                system=SYSTEM_PROMPT,
+                messages=[{"role": "user", "content": user}],
+                output_format=Extraction,
+            )
+            parsed = resp.parsed_output
+            if parsed is None:
+                raise ValueError(f"no parsed output (stop_reason={resp.stop_reason})")
+            tin, tout = resp.usage.input_tokens, resp.usage.output_tokens
+            cost = (tin * self.price_in + tout * self.price_out) / 1_000_000 * self.usd_to_inr
+            return parsed, Usage(tin, tout, cost, provider=self.name)
+        except Exception as e:  # LLM down or bad output: fall back to rules, never block the customer
+            log.warning("llm_extract_failed_fallback_rules", error=str(e)[:300])
+            extraction, usage = self.rules.extract(ctx)
+            usage.fallback = True
+            return extraction, usage
+
+
+def get_provider(settings: Settings) -> LLMProvider:
+    if settings.llm_provider == "anthropic":
+        return AnthropicProvider(settings)
+    return RulesProvider()

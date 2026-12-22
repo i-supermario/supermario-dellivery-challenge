@@ -1,0 +1,18 @@
+# Per-brand configuration (G2). Any brand not listed uses `default`.
+# tone: friendly | formal          (changes the greeting)
+# allowed_actions: subset of reattempt, address, prepaid, rto
+# languages: languages the brand allows us to reply in; others fall back to English
+default:
+  tone: friendly
+  allowed_actions: [reattempt, address, prepaid, rto]
+  languages: [en, hinglish, hi, ta]
+
+Wakefit:
+  tone: formal
+Lenskart Lite:
+  tone: formal
+Bombay Shaving Co:
+  tone: friendly
+# Example of a restricted brand: no prepaid switch (brand collects cash only).
+Sugar Cosmetics:
+  allowed_actions: [reattempt, address, rto]

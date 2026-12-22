@@ -1,0 +1,123 @@
+from datetime import timedelta
+
+from app import conversations as svc
+from app.config import get_settings, now_ist
+from app.db import SessionLocal
+from tests.conftest import make_ndr
+
+
+def start(client, fake_tms, awb="AWB1", **kw):
+    fake_tms.today = now_ist().date()
+    fake_tms.add_ndr(make_ndr(awb=awb, **kw))
+    r = client.post("/api/eval/conversations", json={"awb": awb, "tms_api_key": "tester-key"})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def say(client, cid, text):
+    r = client.post(f"/api/eval/conversations/{cid}/messages", json={"text": text})
+    assert r.status_code == 200, r.text
+    return [m["text"] for m in r.json()["messages"]]
+
+
+def test_eval_hooks_full_reschedule_flow(client, fake_tms):
+    body = start(client, fake_tms)
+    assert body["conversation_id"] and body["messages"][0]["text"].startswith("Hi Ravi")
+    first = say(client, body["conversation_id"], "Please come tomorrow evening")
+    tomorrow = now_ist().date() + timedelta(days=1)
+    if tomorrow.weekday() == 6:  # the brief forbids Sundays: the agent asks again
+        assert "not on Sunday" in first[0]
+        return
+    assert "Is that correct?" in first[0]
+    done = say(client, body["conversation_id"], "Yes, correct")
+    assert done[0].startswith("Done!")
+    writes = fake_tms.writes_for("AWB1", "reattempt")
+    assert len(writes) == 1 and writes[0]["payload"]["slot"] == "evening"
+    assert len(writes[0]["key"]) == 64
+
+
+def test_eval_hook_lost_write_response_gives_one_write(client, fake_tms):
+    body = start(client, fake_tms, reason="CUSTOMER_REFUSED")
+    say(client, body["conversation_id"], "I never ordered this. Cancel it.")
+    fake_tms.force_lost_once.add("rto")
+    say(client, body["conversation_id"], "Yes")
+    say(client, body["conversation_id"], "Yes")  # customer repeats themselves: still one write
+    assert len(fake_tms.writes_for("AWB1", "rto")) == 1
+
+
+def test_eval_hook_unknown_awb_404(client, fake_tms):
+    r = client.post("/api/eval/conversations", json={"awb": "NOPE", "tms_api_key": "k"})
+    assert r.status_code == 404
+
+
+def test_stop_opts_out_and_nothing_more_is_sent(client, fake_tms):
+    body = start(client, fake_tms)
+    cid = body["conversation_id"]
+    assert len(say(client, cid, "STOP")) == 1
+    assert fake_tms.shipments["AWB1"]["opted_out"] is True
+    assert say(client, cid, "hello?") == []
+    settings = get_settings()
+    with SessionLocal() as db:  # reminders skip opted-out customers
+        counts = svc.run_reminders(db, now_ist() + timedelta(hours=5), settings)
+    assert counts["reminded"] == 0
+    # A new NDR for the same customer (same phone) is not contacted either.
+    again = start(client, fake_tms, awb="AWB2")
+    assert again["messages"] == []
+
+
+def test_reminder_once_then_handoff(client, fake_tms):
+    start(client, fake_tms)
+    s = get_settings()
+    with SessionLocal() as db:
+        t0 = now_ist()
+        assert svc.run_reminders(db, t0 + timedelta(minutes=s.reminder_after_min + 1), s)["reminded"] == 1
+        assert svc.run_reminders(db, t0 + timedelta(minutes=s.reminder_after_min + 2), s)["reminded"] == 0
+        later = t0 + timedelta(minutes=s.reminder_after_min + s.handoff_after_min + 5)
+        assert svc.run_reminders(db, later, s)["handed_off"] == 1
+
+
+def test_ops_requires_login(client):
+    assert client.get("/api/ops/conversations").status_code == 401
+    assert client.post("/api/auth/login", json={"username": "ops", "password": "wrong"}).status_code == 401
+
+
+def test_ops_console_list_detail_takeover_and_metrics(client, fake_tms):
+    body = start(client, fake_tms, reason="COD_NOT_READY", lang="hi")
+    cid = body["conversation_id"]
+    assert client.post("/api/auth/login", json={"username": "ops", "password": "secret"}).status_code == 200
+
+    items = client.get("/api/ops/conversations", params={"reason": "COD_NOT_READY"}).json()["items"]
+    assert [i["id"] for i in items] == [cid]
+    assert client.get("/api/ops/conversations", params={"reason": "ADDRESS_ISSUE"}).json()["items"] == []
+
+    # Takeover: the agent goes silent, ops can reply, hand back resumes the agent.
+    assert client.post(f"/api/ops/conversations/{cid}/takeover").json()["mode"] == "human"
+    assert say(client, cid, "नकद नहीं था। क्या मैं ऑनलाइन भुगतान कर सकता हूँ?") == []
+    assert client.post(f"/api/ops/conversations/{cid}/messages", json={"text": "Ji, main dekh raha hoon"}).status_code == 200
+    assert client.post(f"/api/ops/conversations/{cid}/handback").json()["mode"] == "agent"
+    assert "ऑनलाइन" in say(client, cid, "ऑनलाइन भुगतान करना है")[0]
+    assert say(client, cid, "हाँ, सही है")[0].startswith("हो गया")
+
+    detail = client.get(f"/api/ops/conversations/{cid}").json()
+    assert detail["shipment"]["customer_phone"] == "98******10"
+    types = [e["type"] for e in detail["timeline"]]
+    for expected in ("ndr_received", "takeover", "ops_message", "handback", "outcome_confirmed", "tms_write_ok"):
+        assert expected in types
+    assert detail["tms_writes"][0]["status"] == "done"
+
+    m = client.get("/api/ops/metrics").json()
+    assert m["contacted"] == 1 and m["rescued"] == 1 and m["rescued_pct"] == 100.0
+
+
+def test_chat_page_api(client, fake_tms):
+    cid = start(client, fake_tms)["conversation_id"]
+    r = client.post(f"/api/chat/{cid}/messages", json={"text": "who won the match?"})
+    assert r.status_code == 200 and r.json()["messages"][0]["text"].startswith("I can only help with your delivery")
+    view = client.get(f"/api/chat/{cid}").json()
+    assert [m["role"] for m in view["messages"]] == ["agent", "customer", "agent"]
+    assert client.get("/api/chat/does-not-exist").status_code == 404
+
+
+def test_health(client):
+    assert client.get("/healthz").json() == {"status": "ok"}
+    assert client.get("/readyz").status_code == 200
