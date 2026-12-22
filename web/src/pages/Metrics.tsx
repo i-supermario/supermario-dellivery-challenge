@@ -1,0 +1,101 @@
+import { useEffect, useState } from "react";
+import { api, qs, usePoll } from "../api";
+
+export interface MetricsData {
+  conversations: number;
+  contacted: number;
+  engaged: number;
+  resolved: number;
+  rescued: number;
+  rescued_pct: number;
+  rto_confirmed: number;
+  opted_out: number;
+  handed_off: number;
+  needs_attention: number;
+  median_minutes_to_resolve: number | null;
+  llm_cost_inr: number;
+  cost_per_rescue_inr: number | null;
+  by_state: Record<string, number>;
+  by_outcome: Record<string, number>;
+  by_reason: Record<string, number>;
+  by_language: Record<string, number>;
+  tms_writes: Record<string, number>;
+}
+
+export default function Metrics() {
+  const [brand, setBrand] = useState("");
+  const [hours, setHours] = useState("");
+  const [brands, setBrands] = useState<string[]>([]);
+  useEffect(() => {
+    api<{ brands: string[] }>("/api/ops/filters").then((f) => setBrands(f.brands)).catch(() => {});
+  }, []);
+  const { data: m, error } = usePoll(() => api<MetricsData>("/api/ops/metrics" + qs({ brand, hours })), 10000, [brand, hours]);
+
+  return (
+    <div>
+      <section className="toolbar">
+        <h2>Metrics</h2>
+        <select value={brand} onChange={(e) => setBrand(e.target.value)} aria-label="Brand">
+          <option value="">All brands</option>
+          {brands.map((b) => <option key={b}>{b}</option>)}
+        </select>
+        <select value={hours} onChange={(e) => setHours(e.target.value)} aria-label="Time window">
+          <option value="">All time</option>
+          <option value="24">Last 24 h</option>
+          <option value="168">Last 7 days</option>
+        </select>
+      </section>
+      {error && <p className="error">{error}</p>}
+      {m && (
+        <>
+          <section className="stats">
+            <Big label="Contacted" value={m.contacted} hint="customers we messaged" />
+            <Big label="Engaged" value={m.engaged} hint="replied at least once" />
+            <Big label="Resolved" value={m.resolved} hint="outcome confirmed" />
+            <Big label="Rescued" value={`${m.rescued_pct}%`} hint={`${m.rescued} re-attempt / address / prepaid written to TMS`} />
+            <Big label="Median time to resolve" value={m.median_minutes_to_resolve == null ? "–" : `${m.median_minutes_to_resolve} min`} />
+            <Big label="₹ per rescue" value={m.cost_per_rescue_inr == null ? "–" : `₹${m.cost_per_rescue_inr}`} hint={`LLM total ₹${m.llm_cost_inr}`} />
+            <Big label="RTO confirmed" value={m.rto_confirmed} />
+            <Big label="Opted out" value={m.opted_out} />
+            <Big label="Handed to ops" value={m.handed_off} />
+          </section>
+          <div className="grid4">
+            <Breakdown title="By state" data={m.by_state} />
+            <Breakdown title="By outcome" data={m.by_outcome} />
+            <Breakdown title="By reason" data={m.by_reason} />
+            <Breakdown title="By language" data={m.by_language} />
+            <Breakdown title="TMS writes" data={m.tms_writes} />
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Big({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
+  return (
+    <div className="stat">
+      <div className="stat-value">{value}</div>
+      <div className="stat-label">{label}</div>
+      {hint && <div className="muted small">{hint}</div>}
+    </div>
+  );
+}
+
+function Breakdown({ title, data }: { title: string; data: Record<string, number> }) {
+  const entries = Object.entries(data).sort((a, b) => b[1] - a[1]);
+  const max = Math.max(1, ...entries.map((e) => e[1]));
+  return (
+    <section className="card">
+      <h3>{title}</h3>
+      {entries.length === 0 && <p className="muted small">No data.</p>}
+      {entries.map(([k, v]) => (
+        <div key={k} className="bar-row">
+          <span className="bar-label">{k}</span>
+          <span className="bar"><span style={{ width: `${(100 * v) / max}%` }} /></span>
+          <span className="bar-value">{v}</span>
+        </div>
+      ))}
+    </section>
+  );
+}

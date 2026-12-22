@@ -79,7 +79,7 @@ def create_app() -> FastAPI:
     if WEB_DIST.exists():
         app.mount("/assets", StaticFiles(directory=WEB_DIST / "assets"), name="assets")
 
-        @app.get("/{full_path:path}", include_in_schema=False)
+        @app.get("/{full_path:path}", include_in_schema=False, response_model=None)
         def spa(full_path: str) -> FileResponse | JSONResponse:
             if full_path.startswith("api/"):
                 return JSONResponse({"detail": "Not Found"}, status_code=404)

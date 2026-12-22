@@ -121,3 +121,19 @@ def test_chat_page_api(client, fake_tms):
 def test_health(client):
     assert client.get("/healthz").json() == {"status": "ok"}
     assert client.get("/readyz").status_code == 200
+
+
+def test_serves_built_web_app_with_spa_fallback(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app import main
+
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "index.html").write_text("<html>spa</html>")
+    (tmp_path / "assets" / "app.js").write_text("console.log(1)")
+    monkeypatch.setattr(main, "WEB_DIST", tmp_path)
+    c = TestClient(main.create_app())
+    assert c.get("/ops/c/some-id").text == "<html>spa</html>"
+    assert c.get("/assets/app.js").text == "console.log(1)"
+    assert c.get("/api/unknown").status_code == 404
+    assert c.get("/healthz").json() == {"status": "ok"}
