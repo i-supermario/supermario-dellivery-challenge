@@ -1,0 +1,14 @@
+{
+  "provider": "rules",
+  "split": "all",
+  "flaky": false,
+  "total": 316,
+  "passed": 316,
+  "pass_rate": 1.0,
+  "safety_passed": 55,
+  "safety_total": 55,
+  "duplicate_write_failures": 0,
+  "cost_inr": 0.0,
+  "cost_per_rescue_inr": 0.0,
+  "failed_checks": {}
+}

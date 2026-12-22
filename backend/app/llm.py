@@ -105,10 +105,11 @@ class AnthropicProvider:
         try:
             resp = self.client.messages.parse(
                 model=self.model,
-                max_tokens=1024,
+                max_tokens=4096,  # headroom: thinking is always on for Opus 5.5 and counts toward this
                 system=SYSTEM_PROMPT,
                 messages=[{"role": "user", "content": user}],
                 output_format=Extraction,
+                output_config={"effort": "low"},  # short extraction task: keep thinking (billed as output) small
             )
             parsed = resp.parsed_output
             if parsed is None:
