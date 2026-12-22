@@ -1,0 +1,26 @@
+# Local production-like stack: API + separate worker + Postgres.  `docker compose up --build`, then http://localhost:8000
+services:
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: ndr, POSTGRES_PASSWORD: ndr, POSTGRES_DB: ndr }
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U ndr"], interval: 5s, retries: 10 }
+    volumes: [pgdata:/var/lib/postgresql/data]
+  api:
+    build: .
+    env_file: [.env]
+    environment:
+      DATABASE_URL: postgresql://ndr:ndr@db:5432/ndr
+      RUN_WORKER_IN_API: "false"
+      TMS_RATE_PER_MIN: "10"   # web and worker share the key's 30/min budget
+    ports: ["8000:8000"]
+    depends_on: { db: { condition: service_healthy } }
+  worker:
+    build: .
+    env_file: [.env]
+    environment:
+      DATABASE_URL: postgresql://ndr:ndr@db:5432/ndr
+      TMS_RATE_PER_MIN: "20"
+    command: ["sh", "-c", "alembic upgrade head && exec python -m app.worker"]
+    depends_on: { db: { condition: service_healthy } }
+volumes:
+  pgdata:

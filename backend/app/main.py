@@ -17,6 +17,7 @@ from app.db import SessionLocal
 from app.logging_setup import configure_logging
 
 log = structlog.get_logger()
+DEFAULT_SECRETS = {"dev-only-change-me", "change-me-to-a-long-random-string"}
 WEB_DIST = Path(__file__).resolve().parents[2] / "web" / "dist"
 
 
@@ -37,6 +38,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 def create_app() -> FastAPI:
     s = get_settings()
     configure_logging(s.log_level, s.log_json)
+    if s.cookie_secure and s.session_secret in DEFAULT_SECRETS:
+        raise RuntimeError("SESSION_SECRET must be set to a random value in production (COOKIE_SECURE=true)")
     app = FastAPI(title="Dellivery NDR Rescue", version="1.0.0", lifespan=lifespan)
 
     @app.middleware("http")
