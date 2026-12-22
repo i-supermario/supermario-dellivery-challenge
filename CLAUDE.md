@@ -15,7 +15,7 @@ Read this first in any new chat. It records what the project is, what has been d
 - Commit after each working step. The commits must spread across 5 days for the submission. Don't push or deploy without asking.
 
 ## Environment quirks (Claude Code sandbox)
-- Python: `export UV_CACHE_DIR=$TMPDIR/uv-cache`, then `uv run --offline ...` inside `backend/`. Installing new packages needs `allowed_domains` pypi.org and files.pythonhosted.org.
+- Python: `export UV_CACHE_DIR=$TMPDIR/uv-cache`, then `uv run --offline ...` inside `backend/`. If `uv run` says "Failed to spawn: pytest", the repo was moved and the venv's scripts point to the old path: `rm -rf .venv && uv sync`. Installing new packages needs `allowed_domains` pypi.org and files.pythonhosted.org.
 - npm: `export npm_config_cache=$TMPDIR/npm-cache`. Installs need `registry.npmjs.org`.
 - TMS sandbox host: `d2fx6o52qv8n2b.cloudfront.net` (add it to `allowed_domains`).
 - The sandbox blocks binding to local ports, so `uvicorn` and `vite dev` can't be browsed from here. Use TestClient or `scripts/smoke.py --base-url inprocess`.
@@ -24,7 +24,7 @@ Read this first in any new chat. It records what the project is, what has been d
 ## Commands
 ```bash
 cd backend
-uv run pytest -q                                   # 61 tests, includes eval gate (tests/test_evals.py, >=97%)
+uv run pytest -q                                   # 86 tests, includes eval gate (tests/test_evals.py, >=97%)
 uv run ruff check . && uv run mypy app evals
 uv run python -m evals.run --extra --flaky -v      # eval harness; reports -> evals/reports/
 EVAL_HOOKS_ENABLED=true OPT_OUT_SCOPE=shipment DATABASE_URL=sqlite:///$TMPDIR/smoke.db \
