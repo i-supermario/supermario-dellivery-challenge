@@ -46,6 +46,14 @@ _HINGLISH = re.compile(
 )
 
 
+# Tamil in Roman script ("Tanglish"): reply in Tamil script.
+_TANGLISH = re.compile(
+    r"\b(naalai|nalaiku|naalaikku|nalaikku|indru|innaiku|kaalai|madhiyam|mathiyam|saayangalam|sayangalam|maalai|"
+    r"venam|venaam|vendam|vendaam|pannala|pannalai|vaanga|vanga|anuppunga|seri|sari|illa|illai|enna|romba)\b",
+    re.I,
+)
+
+
 def detect_script_language(text: str) -> str | None:
     """Confident language from the script alone (Devanagari -> hi, Tamil -> ta)."""
     if _TAMIL.search(text):
@@ -65,6 +73,8 @@ def detect_language(text: str, current: str | None = None) -> str:
     # A short Roman-script ack ("ok", "yes") from a Hindi/Tamil-script customer should not flip the language.
     if current in ("hi", "ta") and len(words) < 3:
         return current
+    if _TANGLISH.search(text):
+        return "ta"
     return "hinglish" if _HINGLISH.search(text) else "en"
 
 
@@ -83,7 +93,7 @@ _OPT_OUT_PHRASE = re.compile(
 )
 _ABUSE = re.compile(
     r"\b(idiot|idiots|stupid|useless|nonsense|bloody|shut up|go to hell|worst company|fool|bastard|"
-    r"pagal|bekaar|bekar|bakwas|dimaag mat khao|ullu|kamina|kamine|gadha|shit|bullshit|madarchod|behenchod|bhenchod)\b|"
+    r"pagal|bekaar|bekar|bakwas|dimaag mat khao|ullu|kamina|kamine|gadha|chor|chors|shit|bullshit|madarchod|behenchod|bhenchod)\b|"
     r"\bfu+c?k\w*|\bf\*+k\w*|\bchutiy\w*|\bbhosd\w*|चूतिया|मादरचोद|बहनचोद|भेनचोद|"
     r"पागल|बेकार|बकवास|परेशान मत|दिमाग मत|பயனற்ற|தொல்லை|முட்டாள்|மடையன்",
     re.I,
@@ -121,13 +131,19 @@ def contains_promise(text: str) -> bool:
 # ---------------------------------------------------------------------------
 _NOT_DEV = r"(?<![\u0900-\u097F])"  # Hindi word start (\b does not work well for Devanagari)
 _DAY2 = re.compile(r"\bday after\b|\bparso\b|\bparson\b|" + _NOT_DEV + r"परसों|நாளை\s*மறுநாள்", re.I)
-_DAY1 = re.compile(r"\btomorrow\b|\btmrw\b|\bkal\b|" + _NOT_DEV + r"कल(?![\u0900-\u097F])|நாளை", re.I)
-_DAY0 = re.compile(r"\btoday\b|\baaj\b|" + _NOT_DEV + r"आज|இன்று|இன்னைக்கு", re.I)
+_DAY1 = re.compile(r"\btomorrow\b|\btmrw\b|\bkal\b|\bn(?:aa|a)la(?:i|iku|ikku)\b|" + _NOT_DEV + r"कल(?![\u0900-\u097F])|நாளை", re.I)
+_DAY0 = re.compile(r"\btoday\b|\baaj\b|\bindru\b|\binnaiku\b|" + _NOT_DEV + r"आज|இன்று|இன்னைக்கு", re.I)
 _WEEKDAY_WORDS = [
     r"monday|somvaa?r|सोमवार|திங்கள்", r"tuesday|mangalvaa?r|मंगलवार|செவ்வாய்", r"wednesday|budhvaa?r|बुधवार|புதன்",
     r"thursday|guruvaa?r|गुरुवार|வியாழன்", r"friday|shukravaa?r|शुक्रवार|வெள்ளி", r"saturday|shanivaa?r|शनिवार|சனி",
     r"sunday|ravivaa?r|itvaa?r|रविवार|इतवार|ஞாயிறு",
 ]
+_NEXT_WEEK = re.compile(r"next week|agle hafte|agle week|अगले हफ्ते|अगले सप्ताह|அடுத்த வாரம்", re.I)
+_DAY_WORD = r"(?:today|tomorrow|tmrw|kal|aaj|parso|monday|tuesday|wednesday|thursday|friday|saturday)"
+# "not tomorrow" / "kal nahi": a day the customer rules out must not be picked.
+_NEGATED_DAY = re.compile(
+    rf"\b(?:not|nahi|nahin|can'?t do|cannot do)\s+{_DAY_WORD}\b|\b{_DAY_WORD}\s+(?:nahi|nahin|nhi)\b", re.I
+)
 _NUM_WORDS = {"one": 1, "two": 2, "three": 3, "ek": 1, "do": 2, "teen": 3}
 _IN_N_DAYS = re.compile(
     r"\b(?:in|after)\s+(\d|one|two|three)\s+days?\b|\b(\d|ek|do|teen)\s+din\s+(?:baad|bad|mein)\b|"
@@ -141,9 +157,9 @@ _CAL_DATE = re.compile(
     re.I,
 )
 _SLOTS = [
-    ("evening", re.compile(r"\bevening\b|\bshaam\b|\bsham\b|\bnight\b|शाम|மாலை|சாயங்காலம்", re.I)),
-    ("afternoon", re.compile(r"\bafternoon\b|\bnoon\b|\bdopahar\b|\bdopehar\b|दोपहर|மதியம்", re.I)),
-    ("morning", re.compile(r"\bmorning\b|\bsubah\b|\bsubha\b|सुबह|காலை", re.I)),
+    ("evening", re.compile(r"\bevening\b|\bshaam\b|\bsham\b|\bnight\b|\bsaa?yangalam\b|\bmaalai\b|शाम|மாலை|சாயங்காலம்", re.I)),
+    ("afternoon", re.compile(r"\bafternoon\b|\bnoon\b|\bdopahar\b|\bdopehar\b|\bma(?:dh|th)iyam\b|दोपहर|மதியம்", re.I)),
+    ("morning", re.compile(r"\bmorning\b|\bsubah\b|\bsubha\b|\bkaalai\b|सुबह|காலை", re.I)),
 ]
 _PAY_ONLINE = re.compile(
     r"\bonline\b|\bupi\b|\bgpay\b|\bphonepe\b|\bpaytm\b|\bprepaid\b|payment link|\b(pay|payment)\b.*\b(link|now|online|card|advance)\b|\bnet ?banking\b|"
@@ -152,14 +168,14 @@ _PAY_ONLINE = re.compile(
 )
 _REFUSE = re.compile(
     r"never ordered|not ordered|didn'?t order|did not order|\bcancel\b|\brefuse[ds]?\b|return it|send it back|"
-    r"order (hi )?nahi kiya|wapas le|ऑर्डर नहीं किया|रद्द|वापस ले|ஆர்டர் செய்யவில்லை|ரத்து",
+    r"order (hi )?nahi kiya|not my order|mera order nahi|order pannal|return (kar|karo|kardo|it|this|the)\b|wapas le|ऑर्डर नहीं किया|रद्द|वापस ले|ஆர்டர் செய்யவில்லை|ரத்து",
     re.I,
 )
 # "Don't want/need it" also appears in "don't need it today, come tomorrow": a day mentioned wins.
 _REFUSE_WEAK = re.compile(
     r"don'?t want|do not want|no longer want|don'?t need|do not need|not needed|no need|not interested|"
     r"nahi chahiye|nahin chahiye|nhi chahiye|nahi lena|nahin lena|nhi lena|nahi lunga|nahi lungi|"
-    r"नहीं चाहिए|नहीं लेना|जरूरत नहीं|ज़रूरत नहीं|வேண்டாம்|தேவையில்லை",
+    r"नहीं चाहिए|नहीं लेना|जरूरत नहीं|ज़रूरत नहीं|வேண்டாம்|தேவையில்லை|\bve(?:n|nd)aa?m\b",
     re.I,
 )
 _AGAIN = re.compile(
@@ -202,6 +218,9 @@ def _calendar_offset(day: int, today: date) -> int | None:
 
 
 def extract_day_offset(text: str, today: date) -> int | None:
+    text = _NEGATED_DAY.sub(" ", text)
+    if _NEXT_WEEK.search(text):
+        return 7  # outside the window: the agent offers the valid days
     m = _IN_N_DAYS.search(text)
     if m:
         n = next(g for g in m.groups() if g)
@@ -260,6 +279,7 @@ def extract_address(text: str) -> tuple[str | None, str | None, str | None]:
             break
         body = m.group(2)
     body = _INTRO.sub("", body, count=1)
+    body = re.sub(r"^[^\d:,]{1,40}:\s*", "", body)  # "पता है: ...", "என் முகவரி: ..."
     parts: list[str] = []
     landmark = None
     for raw in re.split(r",", body):

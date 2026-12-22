@@ -178,6 +178,11 @@ def test_rules_understand_relative_days():
     ("can't do tomorrow, day after works", 2, None),
     ("I don't need it today, come tomorrow", 1, None),
     ("I was in the bathroom, come again", None, None),
+    ("no no, not tomorrow, Thursday", 3, None),
+    ("kal nahi, parso shaam", 2, "evening"),
+    ("tomorrow no problem", 1, None),
+    ("Next week", 7, None),  # out of range: the agent offers valid days
+    ("nalaiku saayangalam vaanga", 1, "evening"),
 ])
 def test_rules_understand_dates_times_and_retries(text, day, slot):
     e = extract_rules(text, MONDAY)
@@ -185,13 +190,16 @@ def test_rules_understand_dates_times_and_retries(text, day, slot):
 
 
 @pytest.mark.parametrize("text", ["I refuse this parcel", "no I dont need it anymore", "Mujhe ye parcel nahi lena",
-                                  "not interested", "எனக்கு இது தேவையில்லை"])
+                                  "not interested", "எனக்கு இது தேவையில்லை", "ye mera order nahi hai", "return kar do",
+                                  "naan order pannala"])
 def test_rules_understand_refusals(text):
     assert extract_rules(text, MONDAY).intent == "refuse"
 
 
 def test_rules_misc_variants():
     assert extract_rules("fuck off", MONDAY).intent == "abuse"
+    assert extract_rules("I will return home by 6 pm", MONDAY).intent == "reschedule"
+    assert extract_address("पता है: मकान 12, गली 5, राम नगर, 302001") == ("मकान 12, गली 5, राम नगर", None, "302001")
     assert extract_rules("Can I pay by card?", MONDAY).intent == "pay_online"
     e = extract_rules("pincode is 400 001", MONDAY)
     assert (e.intent, e.pincode) == ("address_change", "400001")
