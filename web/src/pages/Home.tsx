@@ -10,8 +10,8 @@ export default function Home() {
           (new slot, corrected address, pay online, or return) and writes the result back to the TMS.
         </p>
         <ul className="plain">
-          <li><Link to="/ops">Ops console</Link>: live conversations, takeover, metrics (login needed)</li>
-          <li>Customer chat: open from any conversation in the console ("Open customer chat")</li>
+          <li><Link to="/ops">Ops console</Link>: live conversations, takeover, and a Metrics tab (login needed)</li>
+          <li>Customer chat: the "Chat ↗" link on any row of the console, or "+ Simulate NDR" to start a new one</li>
           <li><a href="/docs">API docs</a> (OpenAPI)</li>
         </ul>
       </div>

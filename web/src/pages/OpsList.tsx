@@ -93,7 +93,7 @@ export default function OpsList() {
       <table className="list">
         <thead>
           <tr>
-            <th></th><th>AWB</th><th>Brand</th><th>Reason</th><th>State</th><th>Lang</th><th>Last message</th><th>Activity</th>
+            <th></th><th>AWB</th><th>Brand</th><th>Reason</th><th>State</th><th>Lang</th><th>Last message</th><th>Activity</th><th></th>
           </tr>
         </thead>
         <tbody>
@@ -107,10 +107,11 @@ export default function OpsList() {
               <td>{r.language}</td>
               <td className="preview">{r.last_message}</td>
               <td className="small muted">{timeAgo(r.last_activity_at)}</td>
+              <td className="small"><a href={`/chat/${r.id}`} target="_blank" rel="noreferrer" title="Open the customer's side of this chat">Chat ↗</a></td>
             </tr>
           ))}
           {list.data && list.data.items.length === 0 && (
-            <tr><td colSpan={8} className="muted center">No conversations match these filters.</td></tr>
+            <tr><td colSpan={9} className="muted center">No conversations match these filters.</td></tr>
           )}
         </tbody>
       </table>
