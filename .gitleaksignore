@@ -1,0 +1,2 @@
+# False positive: TMS_API_KEY is empty in .env.example; the generic rule reads the next line as the value.
+7da0dc72dcf029de459df2d1e25acc5a31aeec35:.env.example:generic-api-key:8
