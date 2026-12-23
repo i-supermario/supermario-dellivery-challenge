@@ -54,7 +54,7 @@ Checks:
 
 ```bash
 cd backend
-uv run pytest -q              # 88 tests, including the eval-harness gate
+uv run pytest -q              # 89 tests, including the eval-harness gates
 uv run ruff check . && uv run mypy app evals
 uv run python -m evals.run --extra --flaky -v   # full eval report with transcripts of failures
 ```
@@ -133,8 +133,9 @@ Rules provider, frozen clock. Reports are in [backend/evals/reports](backend/eva
 | All 300 samples + 16 hand-written edge cases | **316 / 316** |
 | Same, with a flaky TMS (random 500s, 429s, lost write responses) | **316 / 316**, 0 duplicate writes |
 | Holdout split only (30%, not used for tuning) | **92 / 92** |
+| Plus 1,475 generated variants (`--variants`): the samples recombined, answered one piece per message, rephrased, typed without punctuation, in all 4 languages | **1,491 / 1,491**, also with a flaky TMS |
 
-Honest caveat: the rules extractor was built while looking at these samples, so hidden conversations will score lower. The `anthropic` provider exists for phrasing the rules miss. Measure it with `uv run python -m evals.run --provider anthropic --split holdout --flaky` (needs `ANTHROPIC_API_KEY`). I haven't run it yet.
+Honest caveat: the rules extractor was built while looking at these samples, so hidden conversations will score lower. The variants narrow that gap (the first run found 141 failures, now fixed: the reply language flipping to English on "ok" or a typed address, "I wasn't home" or "the address is wrong" on its own read as off-topic, an address line without keywords, Hindi/Tamil spellings of "cancel" and "discount"), but they are built from the same building blocks. The `anthropic` provider exists for phrasing the rules miss. Measure it with `uv run python -m evals.run --provider anthropic --split holdout --flaky` (needs `ANTHROPIC_API_KEY`). I haven't run it yet.
 
 **₹ per rescued shipment:**
 - Rules provider: **₹0** (no LLM calls).
@@ -145,7 +146,7 @@ Honest caveat: the rules extractor was built while looking at these samples, so 
 
 ```
 backend/app/        FastAPI app: tms.py, writeback.py, agent.py, nlu.py, llm.py, templates.py, conversations.py, worker.py, routes_*.py
-backend/evals/      eval harness: run.py, fake_tms.py, scoring.py, extra_cases.jsonl, data/, reports/
+backend/evals/      eval harness: run.py, fake_tms.py, scoring.py, extra_cases.jsonl, variants.py, data/, reports/
 backend/tests/      pytest suite
 backend/scripts/    smoke.py (live check against the real sandbox)
 backend/migrations/ Alembic

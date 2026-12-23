@@ -17,4 +17,4 @@
 **Failed checks:** none
 
 **Cost:** 0 LLM tokens, Rs 0.00 total, Rs 0.000 per conversation, Rs 0.000 per rescued shipment (195 rescued).
-**TMS traffic:** {'GET pincodes': 72, 'POST shipments': 434, 'GET shipments': 7}; writes applied: 238; simulated wait (backoff + rate limit at 30/min): 258s
+**TMS traffic:** {'GET pincodes': 72, 'POST shipments': 434, 'GET shipments': 7}; writes applied: 238; simulated wait (backoff + rate limit at 30/min): 265s

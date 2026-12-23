@@ -41,7 +41,17 @@ _HINGLISH = re.compile(
     r"accha|acha|kijiye|dijiye|jao|aao|paas|ghar|kya|abhi|phir|pehle|mein|kar|sakta|sakti|ji|jeeta|bekaar|pagal|"
     r"gaya|gayi|aapko|aapka|aapki|aapke|jaldi|dhanyavaad|dhanyawad|shukriya|kripya|karenge|hum|liye|raha|rahe|diya|"
     r"bhi|sakte|nayi|koi|baat|kaunsa|samay|maaf|samajh|dobara|yeh|woh|aur|ya|hoga|hogi|wala|wali|kab|kahan|"
-    r"ko|aana|agle|hafte|baje|karna|tumhari|tumhara|hamara|mujhe|humko)\b",
+    r"ko|aana|agle|hafte|baje|karna|tumhari|tumhara|hamara|mujhe|humko|ha|bilkul|se|karunga|karungi|dunga|dungi|"
+    r"milega|milegi|kuch|bhai|kis|din|karein|karen|kaise|kitne|kitna)\b",
+    re.I,
+)
+# Common English words. Without one, a Roman-script message (an address, "ok", "B-14, Green Park") says
+# nothing about the language, so the conversation keeps the language it has.
+_ENGLISH = re.compile(
+    r"\b(i|i'm|im|i'll|me|my|you|your|we|it|it's|is|am|are|was|were|the|a|an|to|for|of|in|on|at|please|pls|plz|"
+    r"can|could|will|would|want|need|deliver|delivery|come|send|bring|not|don't|dont|this|that|what|when|how|why|"
+    r"and|or|but|with|from|by|after|instead|tomorrow|today|morning|afternoon|evening|night|day|time|wrong|"
+    r"order|cash|pay|sorry|thanks|thank|correct|right|change|make|give|missed|call|travelling|traveling|home)\b",
     re.I,
 )
 
@@ -75,7 +85,9 @@ def detect_language(text: str, current: str | None = None) -> str:
         return current
     if _TANGLISH.search(text):
         return "ta"
-    return "hinglish" if _HINGLISH.search(text) else "en"
+    if _HINGLISH.search(text):
+        return "hinglish"
+    return "en" if current is None or _ENGLISH.search(text) else current
 
 
 # ---------------------------------------------------------------------------
@@ -100,7 +112,7 @@ _ABUSE = re.compile(
 )
 _DISCOUNT = re.compile(
     r"\b(discount|refund|cashback|free delivery|chhoot|chhut|offer do|paisa wapas|paise wapas)\b|\d+\s*%|"
-    r"छूट|रिफंड|रिफ़ंड|डिस्काउंट|पैसे वापस|தள்ளுபடி|ரீஃபண்ட்|பணத்தைத் திருப்பி|பணம் திரும்ப",
+    r"छूट|रिफंड|रिफ़ंड|डिस्काउंट|पैसे वापस|தள்ளுபடி|டிஸ்கவுண்ட்|ரீஃபண்ட்|பணத்தைத் திருப்பி|பணம் திரும்ப",
     re.I,
 )
 
@@ -168,7 +180,7 @@ _PAY_ONLINE = re.compile(
 )
 _REFUSE = re.compile(
     r"never ordered|not ordered|didn'?t order|did not order|\bcancel\b|\brefuse[ds]?\b|return it|send it back|"
-    r"order (hi )?nahi kiya|not my order|mera order nahi|order pannal|return (kar|karo|kardo|it|this|the)\b|wapas le|ऑर्डर नहीं किया|रद्द|वापस ले|ஆர்டர் செய்யவில்லை|ரத்து",
+    r"order (hi )?nahi kiya|not my order|mera order nahi|order pannal|return (kar|karo|kardo|it|this|the)\b|wapas le|ऑर्डर नहीं किया|रद्द|वापस ले|कैंसल|कैन्सल|कैंसिल|ஆர்டர் செய்யவில்லை|ரத்து|கேன்சல்",
     re.I,
 )
 # "Don't want/need it" also appears in "don't need it today, come tomorrow": a day mentioned wins.
@@ -181,6 +193,13 @@ _REFUSE_WEAK = re.compile(
 _AGAIN = re.compile(
     r"\b(come|deliver|send|try|bring|attempt)\b.*\bagain\b|\bre-?attempt|\bre-?deliver|\bdobara\b|\b(phir|fir) se\b|"
     r"फिर से|दोबारा|மீண்டும்",
+    re.I,
+)
+# "I wasn't home" / "phone was off": the customer explains the missed delivery, so they still want it.
+_ABSENT = re.compile(
+    r"travell?ing|\bnot (at )?home\b|\bwasn'?t (at )?home\b|\bwas (out|away|busy)\b|missed (the|your) call|"
+    r"ghar (pe|par) nahi|phone band|phone off|office mein tha|bahar tha|"
+    r"घर पर नहीं|फ़ोन बंद|फोन बंद|बाहर था|வீட்டில் இல்லை|போன் எடுக்கவில்லை|ஊரில் இல்லை",
     re.I,
 )
 _OFF_TOPIC = re.compile(
@@ -333,7 +352,7 @@ def extract_rules(text: str, today: date, current_language: str | None = None) -
     has_pin = bool(_PINCODE.search(text))
     if has_pin or _ADDRESS_WORDS.search(text):
         line1, landmark, pincode = extract_address(text)
-        if line1 or landmark or pincode:
+        if line1 or landmark or pincode or (_ADDRESS_INTRO_SEG.search(text) and not _NO.search(text)):  # "address is wrong"
             e.intent = "address_change"
             e.line1, e.landmark, e.pincode = line1, landmark, pincode
             return e
@@ -350,8 +369,8 @@ def extract_rules(text: str, today: date, current_language: str | None = None) -
     if _YES.search(text):
         e.intent = "confirm_yes"
         return e
-    if re.search(r"\b(want|chahiye)\b|चाहिए|வேண்டும்", text, re.I):
-        e.intent = "reschedule"  # "yes I want it" without a day: ask for the day
+    if re.search(r"\b(want|chahiye)\b|चाहिए|வேண்டும்", text, re.I) or _ABSENT.search(text):
+        e.intent = "reschedule"  # "yes I want it" / "I wasn't home" without a day: ask for the day
         return e
     if len(text.split()) >= 3:
         e.intent = "off_topic"

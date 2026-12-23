@@ -4,7 +4,6 @@ One customer message goes: guards -> mask PII -> extract (LLM or rules) -> agent
 write) -> replies from templates. Everything is recorded in messages + the shipment timeline.
 """
 
-import re
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -23,7 +22,6 @@ from app.llm import ExtractContext, LLMProvider
 from app.nlu import (
     Extraction,
     detect_language,
-    detect_script_language,
     is_abuse,
     is_discount_request,
     is_opt_out,
@@ -195,13 +193,9 @@ def _guard_extraction(text: str, lang: str) -> Extraction | None:
     return None
 
 
-def _update_language(conv: Conversation, text: str, extracted: str | None) -> None:
-    script = detect_script_language(text)
-    words = re.findall(r"[a-zA-Z]+", text)
-    if script:
-        conv.language = script
-    elif extracted in ("en", "hinglish") and not (conv.language in ("hi", "ta") and len(words) < 3):
-        conv.language = extracted
+def _update_language(conv: Conversation, text: str) -> None:
+    # The same rules for every extractor: an address or "ok" (no language signal) keeps the current language.
+    conv.language = detect_language(text, conv.language)
 
 
 def handle_customer_message(db: Session, conv_id: str, text: str, now: datetime, deps: Deps) -> list[str]:
@@ -245,7 +239,7 @@ def handle_customer_message(db: Session, conv_id: str, text: str, now: datetime,
                   {"intent": extraction.intent, "provider": usage.provider, "fallback": usage.fallback}, conv.id)
     else:
         add_event(db, shipment.id, "understood", {"intent": extraction.intent, "provider": "guard"}, conv.id)
-    _update_language(conv, text, extraction.language)
+    _update_language(conv, text)
     lang = _lang(conv)
 
     step = agent.decide(conv.state, conv.pending or {}, conv.unclear_count, extraction, text, ctx)

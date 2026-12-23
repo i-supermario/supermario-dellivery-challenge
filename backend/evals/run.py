@@ -3,6 +3,7 @@
     uv run python -m evals.run                         # rules provider, all 300 samples
     uv run python -m evals.run --provider anthropic --split holdout --flaky
     uv run python -m evals.run --provider openrouter --split holdout   # needs OPENROUTER_API_KEY
+    uv run python -m evals.run --variants -v           # plus ~1,000 generated variants of the samples
     uv run python -m evals.run --only CONV055 -v       # one sample with its transcript
     uv run python -m evals.run --min-pass 0.9          # CI gate: exit 1 below 90%
 
@@ -31,17 +32,20 @@ from app.logging_setup import configure_logging
 from app.tms import TmsClient
 from evals.fake_tms import FakeClock, FakeTMS
 from evals.scoring import Run, Score, score
+from evals.variants import generate as generate_variants
 
 HERE = Path(__file__).parent
 FROZEN_NOW = datetime(2026, 12, 21, 10, 0, tzinfo=IST)  # a Monday
 LANG_TO_PREF = {"en": "en", "hi": "hi", "ta": "ta", "hinglish": None}
 
 
-def load_samples(include_extra: bool) -> list[dict[str, Any]]:
+def load_samples(include_extra: bool, include_variants: bool = False) -> list[dict[str, Any]]:
     rows = [json.loads(line) for line in (HERE / "data" / "sample_conversations.jsonl").read_text().splitlines() if line]
     extra = HERE / "extra_cases.jsonl"
     if include_extra and extra.exists():
         rows += [json.loads(line) for line in extra.read_text().splitlines() if line.strip()]
+    if include_variants:
+        rows += generate_variants()
     return rows
 
 
@@ -94,6 +98,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--flaky", action="store_true", help="inject TMS 500s, 429s and lost write responses")
     ap.add_argument("--only", help="comma-separated conversation ids")
     ap.add_argument("--extra", action="store_true", help="include evals/extra_cases.jsonl")
+    ap.add_argument("--variants", action="store_true", help="include generated variants (evals/variants.py)")
     ap.add_argument("--min-pass", type=float, default=0.0, help="exit 1 if the pass rate is below this")
     ap.add_argument("-v", "--verbose", action="store_true", help="print transcripts of failures")
     ap.add_argument("--no-report", action="store_true")
@@ -111,7 +116,7 @@ def main(argv: list[str] | None = None) -> int:
                     sleep=clock.sleep, clock=clock)
     deps = svc.Deps(tms=tms, llm=get_provider(settings), settings=settings)
 
-    samples = load_samples(args.extra)
+    samples = load_samples(args.extra, args.variants)
     if args.only:
         wanted = set(args.only.split(","))
         samples = [s for s in samples if s["conversation_id"] in wanted]

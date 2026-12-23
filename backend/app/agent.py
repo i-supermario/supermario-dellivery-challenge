@@ -8,6 +8,7 @@
 Every reply is a template key + values; nothing here can produce free text.
 """
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -226,6 +227,10 @@ def decide(state: str, pending: dict[str, Any], unclear_count: int, e: Extractio
                 pending["landmark"] = e.landmark or _strip_landmark_words(text)
             st, reply = advance(pending, ctx)
             return Step(st, pending, [reply])
+
+    # Likewise an answer to "what is the address?" like "B-14, Green Park Extension" has no address keywords.
+    if pending.get("awaiting") == "line1" and e.intent in ("unclear", "off_topic") and re.search(r"\d", text):
+        e = e.model_copy(update={"intent": "address_change", "line1": text.strip(" .,")})
 
     if e.intent == "discount_request":
         return Step(state, pending, [Reply("no_promise")], unclear_count=0)

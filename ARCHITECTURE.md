@@ -111,10 +111,11 @@ The language sticks to the conversation. Templates exist in all four. Date words
 ## Eval harness (`backend/evals`)
 
 - It replays the 300 sample conversations, plus 16 hand-written edge cases, through the **real** `conversations.py`.
+- `--variants` adds 1,475 cases generated from the samples' building blocks (`evals/variants.py`): every opener × day × slot and address × landmark × pincode style, the same answers given one piece per message, other ways to say yes/STOP/cancel/pay online, disallowed days and bad pincodes followed by a correction, and noisy typing. The gold outcome is known by construction.
 - Only the edges are fake: an in-memory TMS reached by the real HTTP client (with optional 500s, 429s and lost responses), in-memory SQLite, and a frozen clock (Monday 10:00 IST).
 - Scoring checks the actual TMS writes against each sample's gold outcome, plus global checks: reply language, no promise words, no duplicate writes, writes only after confirmation.
 - A fixed 70/30 dev/holdout split by hash keeps tuning honest.
-- `tests/test_evals.py` runs it as a CI gate (≥97%).
+- `tests/test_evals.py` runs it as a CI gate (samples ≥97%, variants 100%).
 
 ## Trade-offs
 

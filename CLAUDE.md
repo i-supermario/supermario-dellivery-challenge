@@ -24,9 +24,10 @@ Read this first in any new chat. It records what the project is, what has been d
 ## Commands
 ```bash
 cd backend
-uv run pytest -q                                   # 88 tests, includes eval gate (tests/test_evals.py, >=97%)
+uv run pytest -q                                   # 89 tests, includes eval gates (tests/test_evals.py: samples >=97%, variants 100%)
 uv run ruff check . && uv run mypy app evals
 uv run python -m evals.run --extra --flaky -v      # eval harness; reports -> evals/reports/
+uv run python -m evals.run --extra --variants -v   # + 1,475 generated variants of the samples
 EVAL_HOOKS_ENABLED=true OPT_OUT_SCOPE=shipment DATABASE_URL=sqlite:///$TMPDIR/smoke.db \
   uv run python scripts/smoke.py --base-url inprocess   # live: real TMS sandbox, 6 scenarios
 cd ../web && npm run build                         # FastAPI serves web/dist

@@ -10,7 +10,8 @@ Done and committed locally on `main`, **not pushed**:
 - Docs: README (with feature status and AI usage log), ARCHITECTURE, discovery.
 - Rules extractor hardened against unseen phrasings (clock times, calendar dates, "in N days", ruled-out days, "come again", more refusal/abuse phrasings, Tamil in Roman script, Hindi/Tamil address labels), with regression tests.
 - LLM provider `openrouter` (open-weights models, default `qwen/qwen3-235b-a22b-2507`) added next to `anthropic`, with a rules fallback. Not yet run against the real API (no key yet).
-- Results: pytest 88/88. Eval with rules provider: 316/316, flaky mode 316/316 with 0 duplicates, holdout 92/92. Live smoke test 6/6 against the real sandbox.
+- Generated variants (`evals/variants.py`, 1,475 cases from the samples' building blocks: recombined, piecemeal, rephrased, noisy). The first run found 141 failures; all fixed (language stickiness, bare openers, keyword-less address lines, Hindi/Tamil "cancel"/"discount"). Now a CI gate at 100%.
+- Results: pytest 89/89. Eval with rules provider: 316/316, variants 1,491/1,491, flaky mode 316/316 with 0 duplicates, holdout 92/92. Live smoke test 6/6 against the real sandbox.
 
 ## Next steps (in order)
 1. **The user** creates a public GitHub repo. Then push (ask first). Check that CI is green: the Docker build and the Postgres migration have only been verified in CI.
