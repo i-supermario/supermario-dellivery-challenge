@@ -2,7 +2,7 @@
 
 When a cash-on-delivery parcel fails (an NDR), an agent chats with the customer within minutes in their language (English, Hinglish, Hindi or Tamil). It fixes what can be fixed (a new slot, a corrected address with a pincode check, a switch to prepaid, or an RTO) and writes the result back to the TMS **exactly once**, even when the TMS fails. The ops desk sees every conversation live, can take over, and sees how many shipments were rescued and what each rescue cost.
 
-- **Live:** `<add Railway URL>` (ops console at `/ops`, OpenAPI at `/docs`)
+- **Live:** https://supermario-dellivery-challenge-production.up.railway.app (ops console at [`/ops`](https://supermario-dellivery-challenge-production.up.railway.app/ops), OpenAPI at [`/docs`](https://supermario-dellivery-challenge-production.up.railway.app/docs))
 - **Design:** [ARCHITECTURE.md](ARCHITECTURE.md) · **Discovery note:** [docs/discovery.md](docs/discovery.md)
 
 ## Test logins
@@ -24,6 +24,7 @@ AWB=$(curl -s -X POST $TMS/v1/sandbox/ndr -H "Authorization: Bearer $KEY" -H 'Co
       -d '{"reason_code":"CUSTOMER_NOT_REACHABLE","language":"hi","customer_name":"Test"}' | jq -r .awb)
 
 # 2. start the conversation, then reply as the customer
+APP=https://supermario-dellivery-challenge-production.up.railway.app
 CID=$(curl -s -X POST $APP/api/eval/conversations -H 'Content-Type: application/json' \
       -d "{\"awb\":\"$AWB\",\"tms_api_key\":\"$KEY\"}" | tee /dev/stderr | jq -r .conversation_id)
 curl -s -X POST $APP/api/eval/conversations/$CID/messages -H 'Content-Type: application/json' -d '{"text":"kal shaam ko aana"}'
