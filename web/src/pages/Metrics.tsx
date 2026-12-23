@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import { api, qs, usePoll } from "../api";
 
+interface Rate {
+  contacted: number;
+  rescued: number;
+}
+
 export interface MetricsData {
   conversations: number;
   contacted: number;
@@ -17,8 +22,8 @@ export interface MetricsData {
   cost_per_rescue_inr: number | null;
   by_state: Record<string, number>;
   by_outcome: Record<string, number>;
-  by_reason: Record<string, number>;
-  by_language: Record<string, number>;
+  by_reason: Record<string, Rate>;
+  by_language: Record<string, Rate>;
   tms_writes: Record<string, number>;
 }
 
@@ -62,8 +67,8 @@ export default function Metrics() {
           <div className="grid4">
             <Breakdown title="By state" data={m.by_state} />
             <Breakdown title="By outcome" data={m.by_outcome} />
-            <Breakdown title="By reason" data={m.by_reason} />
-            <Breakdown title="By language" data={m.by_language} />
+            <RateBreakdown title="Rescued by reason" data={m.by_reason} />
+            <RateBreakdown title="Rescued by language" data={m.by_language} />
             <Breakdown title="TMS writes" data={m.tms_writes} />
           </div>
         </>
@@ -96,6 +101,27 @@ function Breakdown({ title, data }: { title: string; data: Record<string, number
           <span className="bar-value">{v}</span>
         </div>
       ))}
+    </section>
+  );
+}
+
+// Rescue rate per group: the bar is rescued / contacted.
+function RateBreakdown({ title, data }: { title: string; data: Record<string, Rate> }) {
+  const entries = Object.entries(data).sort((a, b) => b[1].contacted - a[1].contacted);
+  return (
+    <section className="card">
+      <h3>{title}</h3>
+      {entries.length === 0 && <p className="muted small">No data.</p>}
+      {entries.map(([k, r]) => {
+        const pct = r.contacted ? Math.round((100 * r.rescued) / r.contacted) : 0;
+        return (
+          <div key={k} className="bar-row" title={`${r.rescued} rescued of ${r.contacted} contacted`}>
+            <span className="bar-label">{k}</span>
+            <span className="bar"><span style={{ width: `${pct}%` }} /></span>
+            <span className="bar-value">{r.rescued}/{r.contacted} · {pct}%</span>
+          </div>
+        );
+      })}
     </section>
   );
 }

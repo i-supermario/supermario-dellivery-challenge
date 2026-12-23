@@ -101,7 +101,7 @@ dd { margin: 0; word-break: break-word; }
 
 /* metrics */
 .grid4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
-.bar-row { display: grid; grid-template-columns: 130px 1fr 40px; gap: 8px; align-items: center; margin: 4px 0; font-size: 12px; }
+.bar-row { display: grid; grid-template-columns: 130px 1fr minmax(40px, auto); gap: 8px; align-items: center; margin: 4px 0; font-size: 12px; }
 .bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar { background: #eef0f3; border-radius: 4px; height: 10px; overflow: hidden; }
 .bar span { display: block; height: 100%; background: var(--accent); }
