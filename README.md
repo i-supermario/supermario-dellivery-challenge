@@ -78,7 +78,7 @@ Per-brand tone, allowed actions and languages: [backend/app/brands.yaml](backend
 
 ## Deploy (Railway)
 
-1. New project → deploy from this GitHub repo (it builds the `Dockerfile`). Add the **Postgres** plugin, which sets `DATABASE_URL`.
+1. New project → deploy from this GitHub repo. `railway.toml` tells it to build the `Dockerfile` and health-check `/healthz`. Add **Postgres** and reference its `DATABASE_URL` in the app service.
 2. Set these variables:
    - `EVAL_HOOKS_ENABLED=true`
    - `RUN_WORKER_IN_API=true`
