@@ -54,7 +54,7 @@ Checks:
 
 ```bash
 cd backend
-uv run pytest -q              # 86 tests, including the eval-harness gate
+uv run pytest -q              # 88 tests, including the eval-harness gate
 uv run ruff check . && uv run mypy app evals
 uv run python -m evals.run --extra --flaky -v   # full eval report with transcripts of failures
 ```
