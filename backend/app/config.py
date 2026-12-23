@@ -21,12 +21,15 @@ class Settings(BaseSettings):
     tms_max_attempts: int = 5
     tms_timeout_s: float = 10.0
 
-    # LLM: "rules" (no external call) or "anthropic"
+    # LLM: "rules" (no external call), "anthropic" or "openrouter" (open-weights models)
     llm_provider: str = "rules"
     anthropic_api_key: str = ""
     llm_model: str = "claude-opus-5-5"
-    llm_usd_per_mtok_in: float = 4.0
+    llm_usd_per_mtok_in: float = 4.0  # Anthropic pricing; OpenRouter reports its own cost per call
     llm_usd_per_mtok_out: float = 20.0
+    openrouter_api_key: str = ""
+    openrouter_model: str = "qwen/qwen3-235b-a22b-2507"
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
     usd_to_inr: float = 85.0
 
     # Behaviour

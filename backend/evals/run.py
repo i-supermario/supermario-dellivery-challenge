@@ -2,6 +2,7 @@
 
     uv run python -m evals.run                         # rules provider, all 300 samples
     uv run python -m evals.run --provider anthropic --split holdout --flaky
+    uv run python -m evals.run --provider openrouter --split holdout   # needs OPENROUTER_API_KEY
     uv run python -m evals.run --only CONV055 -v       # one sample with its transcript
     uv run python -m evals.run --min-pass 0.9          # CI gate: exit 1 below 90%
 
@@ -88,7 +89,7 @@ def run_sample(sample: dict[str, Any], session_factory: Any, fake: FakeTMS, deps
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--provider", default="rules", choices=["rules", "anthropic"])
+    ap.add_argument("--provider", default="rules", choices=["rules", "anthropic", "openrouter"])
     ap.add_argument("--split", default="all", choices=["all", "dev", "holdout"])
     ap.add_argument("--flaky", action="store_true", help="inject TMS 500s, 429s and lost write responses")
     ap.add_argument("--only", help="comma-separated conversation ids")

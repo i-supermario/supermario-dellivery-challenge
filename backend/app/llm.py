@@ -2,14 +2,16 @@
 
 Providers:
 - RulesProvider: offline, rule-based (no external call, zero cost).
-- AnthropicProvider: Claude with structured output; falls back to rules if the call fails.
-Add another provider by implementing `extract()`.
+- AnthropicProvider: Claude with structured output.
+- OpenRouterProvider: open-weights models via OpenRouter, JSON-schema output.
+Both fall back to rules if the call fails. Add another provider by implementing `extract()`.
 """
 
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Protocol
 
+import httpx
 import structlog
 
 from app.config import Settings
@@ -83,6 +85,24 @@ landmark, city and pincode. Example: "Flat 302, Shanti Apartments, Sector 21".
 Names and phone numbers appear masked as <NAME> and <PHONE>."""
 
 
+def _user_prompt(ctx: ExtractContext) -> str:
+    return (
+        f"Today is {ctx.today.isoformat()} ({ctx.today.strftime('%A')}), India time.\n"
+        f"Failure reason: {ctx.reason_code}. Conversation state: {ctx.state}. "
+        f"Outcome being collected: {ctx.pending_action or 'none'}.\n"
+        f"Agent's last message: {ctx.last_agent_message[:500]}\n"
+        f"Customer message: {ctx.text}"
+    )
+
+
+def _fallback(ctx: ExtractContext, error: Exception) -> tuple[Extraction, Usage]:
+    """LLM down or bad output: use the rules extractor, never block the customer."""
+    log.warning("llm_extract_failed_fallback_rules", error=str(error)[:300])
+    extraction, usage = RulesProvider().extract(ctx)
+    usage.fallback = True
+    return extraction, usage
+
+
 class AnthropicProvider:
     name = "anthropic"
 
@@ -94,22 +114,14 @@ class AnthropicProvider:
         self.price_in = settings.llm_usd_per_mtok_in
         self.price_out = settings.llm_usd_per_mtok_out
         self.usd_to_inr = settings.usd_to_inr
-        self.rules = RulesProvider()
 
     def extract(self, ctx: ExtractContext) -> tuple[Extraction, Usage]:
-        user = (
-            f"Today is {ctx.today.isoformat()} ({ctx.today.strftime('%A')}), India time.\n"
-            f"Failure reason: {ctx.reason_code}. Conversation state: {ctx.state}. "
-            f"Outcome being collected: {ctx.pending_action or 'none'}.\n"
-            f"Agent's last message: {ctx.last_agent_message[:500]}\n"
-            f"Customer message: {ctx.text}"
-        )
         try:
             resp = self.client.messages.parse(
                 model=self.model,
                 max_tokens=4096,  # headroom: thinking is always on for Opus 5.5 and counts toward this
                 system=SYSTEM_PROMPT,
-                messages=[{"role": "user", "content": user}],
+                messages=[{"role": "user", "content": _user_prompt(ctx)}],
                 output_format=Extraction,
                 output_config={"effort": "low"},  # short extraction task: keep thinking (billed as output) small
             )
@@ -119,14 +131,50 @@ class AnthropicProvider:
             tin, tout = resp.usage.input_tokens, resp.usage.output_tokens
             cost = (tin * self.price_in + tout * self.price_out) / 1_000_000 * self.usd_to_inr
             return parsed, Usage(tin, tout, cost, provider=self.name)
-        except Exception as e:  # LLM down or bad output: fall back to rules, never block the customer
-            log.warning("llm_extract_failed_fallback_rules", error=str(e)[:300])
-            extraction, usage = self.rules.extract(ctx)
-            usage.fallback = True
-            return extraction, usage
+        except Exception as e:
+            return _fallback(ctx, e)
+
+
+class OpenRouterProvider:
+    """Open-weights models (Qwen, Llama, DeepSeek, ...) through OpenRouter's OpenAI-compatible API."""
+
+    name = "openrouter"
+
+    def __init__(self, settings: Settings):
+        self.client = httpx.Client(
+            base_url=settings.openrouter_base_url, timeout=20.0,
+            headers={"Authorization": f"Bearer {settings.openrouter_api_key}"},
+        )
+        self.model = settings.openrouter_model
+        self.usd_to_inr = settings.usd_to_inr
+        self.schema = Extraction.model_json_schema()
+
+    def extract(self, ctx: ExtractContext) -> tuple[Extraction, Usage]:
+        try:
+            resp = self.client.post("/chat/completions", json={
+                "model": self.model,
+                "messages": [{"role": "system", "content": SYSTEM_PROMPT},
+                             {"role": "user", "content": _user_prompt(ctx)}],
+                "response_format": {"type": "json_schema",
+                                    "json_schema": {"name": "extraction", "strict": False, "schema": self.schema}},
+                "provider": {"require_parameters": True},  # route only to hosts that honour response_format
+                "temperature": 0,
+                "max_tokens": 1024,
+            })
+            resp.raise_for_status()
+            body = resp.json()
+            parsed = Extraction.model_validate_json(body["choices"][0]["message"]["content"])
+            usage = body.get("usage") or {}
+            cost_usd = float(usage.get("cost") or 0)  # OpenRouter reports the actual charge in USD
+            return parsed, Usage(usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0),
+                                 cost_usd * self.usd_to_inr, provider=self.name)
+        except Exception as e:
+            return _fallback(ctx, e)
 
 
 def get_provider(settings: Settings) -> LLMProvider:
     if settings.llm_provider == "anthropic":
         return AnthropicProvider(settings)
+    if settings.llm_provider == "openrouter":
+        return OpenRouterProvider(settings)
     return RulesProvider()

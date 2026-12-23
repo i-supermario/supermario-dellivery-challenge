@@ -24,7 +24,7 @@ Read this first in any new chat. It records what the project is, what has been d
 ## Commands
 ```bash
 cd backend
-uv run pytest -q                                   # 86 tests, includes eval gate (tests/test_evals.py, >=97%)
+uv run pytest -q                                   # 88 tests, includes eval gate (tests/test_evals.py, >=97%)
 uv run ruff check . && uv run mypy app evals
 uv run python -m evals.run --extra --flaky -v      # eval harness; reports -> evals/reports/
 EVAL_HOOKS_ENABLED=true OPT_OUT_SCOPE=shipment DATABASE_URL=sqlite:///$TMPDIR/smoke.db \

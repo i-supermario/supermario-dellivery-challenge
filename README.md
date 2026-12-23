@@ -68,7 +68,7 @@ All settings are environment variables; see [.env.example](.env.example). The im
 | `DATABASE_URL` | `sqlite:///./dellivery.db` | Postgres URL in production |
 | `TMS_API_KEY` | – | default tenant: the worker polls its NDR feed, and "Simulate NDR" uses it |
 | `EVAL_HOOKS_ENABLED` | `false` | turns on `/api/eval/*` |
-| `LLM_PROVIDER` | `rules` | `rules` = offline extractor (no data leaves the server); `anthropic` = Claude structured output (`ANTHROPIC_API_KEY`, `LLM_MODEL`) |
+| `LLM_PROVIDER` | `rules` | `rules` = offline extractor (no data leaves the server); `anthropic` = Claude structured output (`ANTHROPIC_API_KEY`, `LLM_MODEL`); `openrouter` = open-weights model via OpenRouter (`OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, default `qwen/qwen3-235b-a22b-2507`). Both fall back to `rules` if the call fails. |
 | `OPT_OUT_SCOPE` | `phone` | `shipment` on the sandbox deployment, because every sandbox NDR has the same phone number |
 | `RUN_WORKER_IN_API` | `false` | `true` for a single-service deploy |
 | `OPS_USERS`, `SESSION_SECRET`, `COOKIE_SECURE` | dev values | console logins and the session cookie. The app refuses to start with the default secret when `COOKIE_SECURE=true`. |
@@ -87,7 +87,7 @@ Per-brand tone, allowed actions and languages: [backend/app/brands.yaml](backend
    - `SESSION_SECRET=<random>`
    - `COOKIE_SECURE=true`
    - `LOG_JSON=true`
-   - optionally `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`
+   - optionally `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`, or `LLM_PROVIDER=openrouter` and `OPENROUTER_API_KEY`
 3. Health check path: `/healthz`. Migrations run on start.
 4. Verify:
    - `uv run python scripts/smoke.py --base-url https://<app>`
