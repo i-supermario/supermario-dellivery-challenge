@@ -11,6 +11,11 @@ os.environ.update({
     "SESSION_SECRET": "test-secret",
     "TMS_API_KEY": "",
     "OPT_OUT_SCOPE": "phone",
+    # Pinned so a developer's backend/.env (e.g. POLL_NDRS=false, fast reminders) cannot change test results.
+    "POLL_NDRS": "true",
+    "REMINDER_AFTER_MIN": "30",
+    "HANDOFF_AFTER_MIN": "60",
+    "RUN_WORKER_IN_API": "false",
 })
 
 from collections.abc import Iterator  # noqa: E402

@@ -133,7 +133,9 @@ def test_serves_built_web_app_with_spa_fallback(tmp_path, monkeypatch):
     (tmp_path / "assets" / "app.js").write_text("console.log(1)")
     monkeypatch.setattr(main, "WEB_DIST", tmp_path)
     c = TestClient(main.create_app())
-    assert c.get("/ops/c/some-id").text == "<html>spa</html>"
+    page = c.get("/chat/some-id")
+    assert page.text == "<html>spa</html>"
+    assert page.headers["cache-control"] == "no-cache"  # a stale cached page would load deleted /assets -> blank
     assert c.get("/assets/app.js").text == "console.log(1)"
     assert c.get("/api/unknown").status_code == 404
     assert c.get("/healthz").json() == {"status": "ok"}

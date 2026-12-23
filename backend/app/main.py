@@ -89,7 +89,8 @@ def create_app() -> FastAPI:
             candidate = WEB_DIST / full_path
             if full_path and candidate.is_file() and WEB_DIST in candidate.resolve().parents:
                 return FileResponse(candidate)
-            return FileResponse(WEB_DIST / "index.html")
+            # Always revalidate the page: a cached copy points at old /assets/*.js names, which 404 -> blank page.
+            return FileResponse(WEB_DIST / "index.html", headers={"Cache-Control": "no-cache"})
 
     return app
 
