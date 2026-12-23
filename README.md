@@ -61,7 +61,7 @@ Production (Railway) redeploys on every push to `main`, so changes are proven lo
 | 2. Fast checks | `make check` | lint, types, 90 tests, eval gates (samples, flaky TMS, 1,475 variants) |
 | 3. Run it | `make dev` → http://localhost:8000/ops | the real app and worker against the TMS sandbox |
 | 4. Live scenarios | `make smoke-local` (with `make dev` running) | 6 conversations through the eval hooks, each checked by reading the TMS back |
-| 5. Click through | `/ops` → Simulate NDR → open the chat → take over / hand back | the UI and the timeline |
+| 5. Click through | [docs/manual-tests.md](docs/manual-tests.md): 24 cases, Simulate NDR → chat → `make tms AWB=..` | the agent resolves (or safely refuses) each case, and the TMS holds exactly what was confirmed |
 | 6. CI | `git push -u origin fix/<name>` | the same checks plus the Postgres migration and the secrets scan |
 | 7. Release | merge into `main` | Railway deploys |
 | 8. Verify production | `make smoke-prod` | the same 6 scenarios against the live URL |
