@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { api, qs, timeAgo, usePoll } from "../api";
+import { api, label, qs, timeAgo, usePoll } from "../api";
 import type { MetricsData } from "./Metrics";
 
 interface Row {
@@ -49,11 +49,13 @@ export default function OpsList() {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
     else next.delete(key);
-    next.delete("page");
+    if (key !== "page") next.delete("page");
     setParams(next);
   }
 
+  const navigate = useNavigate();
   const m = metrics.data;
+  const filtered = FILTER_KEYS.some((k) => query[k]);
   const totalPages = list.data ? Math.max(1, Math.ceil(list.data.total / list.data.page_size)) : 1;
 
   return (
@@ -69,57 +71,75 @@ export default function OpsList() {
         </section>
       )}
 
-      <section className="toolbar">
+      <section className="toolbar card">
         <input
-          placeholder="Search AWB or conversation id"
+          type="search"
+          placeholder="Search AWB or conversation id, press Enter"
           defaultValue={query.q}
+          key={query.q}
           onKeyDown={(e) => e.key === "Enter" && setFilter("q", (e.target as HTMLInputElement).value.trim())}
           aria-label="Search"
         />
-        <Select label="State" value={query.state} options={filters?.states} onChange={(v) => setFilter("state", v)} />
-        <Select label="Reason" value={query.reason} options={filters?.reasons} onChange={(v) => setFilter("reason", v)} />
-        <Select label="Brand" value={query.brand} options={filters?.brands} onChange={(v) => setFilter("brand", v)} />
-        <Select label="Language" value={query.language} options={filters?.languages} onChange={(v) => setFilter("language", v)} />
-        <Select label="Mode" value={query.mode} options={["agent", "human"]} onChange={(v) => setFilter("mode", v)} />
+        <Select name="State" value={query.state} options={filters?.states} onChange={(v) => setFilter("state", v)} />
+        <Select name="Reason" value={query.reason} options={filters?.reasons} onChange={(v) => setFilter("reason", v)} />
+        <Select name="Brand" raw value={query.brand} options={filters?.brands} onChange={(v) => setFilter("brand", v)} />
+        <Select name="Language" value={query.language} options={filters?.languages} onChange={(v) => setFilter("language", v)} />
+        <Select name="Handled by" value={query.mode} options={["agent", "human"]} onChange={(v) => setFilter("mode", v)} />
         <label className="check">
           <input type="checkbox" checked={query.attention === "true"} onChange={(e) => setFilter("attention", e.target.checked ? "true" : "")} />
-          Needs attention
+          Needs attention only
         </label>
+        {filtered && <button className="link" onClick={() => setParams(new URLSearchParams())}>Clear filters</button>}
         <span className="spacer" />
         {simulateEnabled && <SimulateButton />}
       </section>
 
+      <div className="list-head">
+        <h2>Conversations</h2>
+        {list.data && <span className="muted small">{list.data.total} {filtered ? "matching" : "total"}</span>}
+      </div>
       {list.error && <p className="error">{list.error}</p>}
       <table className="list">
         <thead>
           <tr>
-            <th></th><th>AWB</th><th>Brand</th><th>Reason</th><th>State</th><th>Lang</th><th>Last message</th><th>Activity</th><th></th>
+            <th>AWB</th><th>Status</th><th>Reason</th><th>Brand</th><th>Language</th><th>Last message</th><th className="right">Activity</th>
           </tr>
         </thead>
         <tbody>
           {list.data?.items.map((r) => (
-            <tr key={r.id} className={r.needs_attention ? "attention" : ""}>
-              <td title={r.attention_reason ?? ""}>{r.needs_attention ? "⚠" : r.mode === "human" ? "👤" : ""}</td>
-              <td><Link to={`/ops/c/${r.id}`}>{r.awb}</Link></td>
+            <tr
+              key={r.id}
+              className={`row-link ${r.needs_attention ? "attention" : ""}`}
+              onClick={() => navigate(`/ops/c/${r.id}`)}
+            >
+              {/* the AWB is a real link so keyboard and middle-click still work; the row click is a convenience */}
+              <td><Link to={`/ops/c/${r.id}`} className="awb" onClick={(e) => e.stopPropagation()}>{r.awb}</Link></td>
+              <td className="status">
+                <span className={`badge s-${r.state}`}>{label(r.state)}</span>
+                {r.outcome && <span className="badge outline">{label(r.outcome)}</span>}
+                {r.mode === "human" && <span className="badge human">Human</span>}
+                {r.needs_attention && <span className="badge attn" title={r.attention_reason ?? ""}>Needs attention</span>}
+              </td>
+              <td>{label(r.reason_code)}</td>
               <td>{r.brand}</td>
-              <td className="small">{r.reason_code}</td>
-              <td><span className={`badge s-${r.state}`}>{r.state}</span>{r.outcome && <span className="muted small"> {r.outcome}</span>}</td>
-              <td>{r.language}</td>
-              <td className="preview">{r.last_message}</td>
-              <td className="small muted">{timeAgo(r.last_activity_at)}</td>
-              <td className="small"><a href={`/chat/${r.id}`} target="_blank" rel="noreferrer" title="Open the customer's side of this chat">Chat ↗</a></td>
+              <td>{label(r.language)}</td>
+              <td className="preview" title={r.last_message}>{r.last_message || <span className="muted">–</span>}</td>
+              <td className="small muted right nowrap">{timeAgo(r.last_activity_at)}</td>
             </tr>
           ))}
           {list.data && list.data.items.length === 0 && (
-            <tr><td colSpan={9} className="muted center">No conversations match these filters.</td></tr>
+            <tr><td colSpan={7} className="muted center empty">No conversations match these filters.</td></tr>
+          )}
+          {!list.data && !list.error && (
+            <tr><td colSpan={7} className="muted center empty">Loading…</td></tr>
           )}
         </tbody>
       </table>
       {list.data && totalPages > 1 && (
         <div className="pager">
-          <button disabled={page <= 1} onClick={() => setFilter("page", String(page - 1))}>← Prev</button>
-          <span className="muted small">Page {page} of {totalPages} ({list.data.total})</span>
-          <button disabled={page >= totalPages} onClick={() => setFilter("page", String(page + 1))}>Next →</button>
+          <button className="secondary" disabled={page <= 1} onClick={() => setFilter("page", String(page - 1))}>← Prev</button>
+          <span className="muted small">Page {page} of {totalPages}</span>
+          <button className="secondary" disabled={page >= totalPages} onClick={() => setFilter("page", String(page + 1))}>Next →</button>
         </div>
       )}
     </div>
@@ -136,11 +156,11 @@ function Stat({ label, value, hint, warn }: { label: string; value: string | num
   );
 }
 
-function Select({ label, value, options, onChange }: { label: string; value: string; options?: string[]; onChange: (v: string) => void }) {
+function Select({ name, value, options, raw, onChange }: { name: string; value: string; options?: string[]; raw?: boolean; onChange: (v: string) => void }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>
-      <option value="">{label}: all</option>
-      {options?.map((o) => <option key={o} value={o}>{o}</option>)}
+    <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={name} className={value ? "active" : ""}>
+      <option value="">{name}: all</option>
+      {options?.map((o) => <option key={o} value={o}>{raw ? o : label(o)}</option>)}
     </select>
   );
 }
@@ -166,16 +186,16 @@ function SimulateButton() {
     }
   }
 
-  if (!open) return <button onClick={() => setOpen(true)}>+ Simulate NDR</button>;
+  if (!open) return <button className="secondary" onClick={() => setOpen(true)}>+ Simulate NDR</button>;
   return (
     <span className="simulate">
       <select value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Reason">
         {["CUSTOMER_NOT_REACHABLE", "ADDRESS_ISSUE", "FUTURE_DELIVERY_REQUESTED", "CUSTOMER_REFUSED", "COD_NOT_READY"].map((r) => (
-          <option key={r}>{r}</option>
+          <option key={r} value={r}>{label(r)}</option>
         ))}
       </select>
       <select value={language} onChange={(e) => setLanguage(e.target.value)} aria-label="Preferred language">
-        <option value="en">en</option><option value="hi">hi</option><option value="ta">ta</option>
+        {["en", "hi", "ta"].map((l) => <option key={l} value={l}>{label(l)}</option>)}
       </select>
       <button onClick={go} disabled={busy}>{busy ? "Creating…" : "Create"}</button>
       <button className="link" onClick={() => setOpen(false)}>Cancel</button>

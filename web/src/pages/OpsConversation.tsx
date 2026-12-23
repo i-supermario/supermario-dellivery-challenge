@@ -1,6 +1,6 @@
 import { FormEvent, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api, clock, usePoll } from "../api";
+import { api, clock, label, usePoll } from "../api";
 
 interface Detail {
   conversation: {
@@ -83,8 +83,8 @@ export default function OpsConversation() {
       <div className="detail-head">
         <Link to="/ops">← All conversations</Link>
         <h2>
-          {s.awb} <span className={`badge s-${c.state}`}>{c.state}</span>{" "}
-          <span className={`badge ${human ? "human" : ""}`}>{human ? "HUMAN" : "AGENT"}</span>
+          {s.awb} <span className={`badge s-${c.state}`}>{label(c.state)}</span>{" "}
+          <span className={`badge ${human ? "human" : ""}`}>{human ? "Human" : "Agent"}</span>
         </h2>
         <span className="spacer" />
         <a href={`/chat/${c.id}`} target="_blank" rel="noreferrer">Open customer chat ↗</a>
@@ -131,7 +131,7 @@ export default function OpsConversation() {
             <h3>Shipment</h3>
             <dl>
               <dt>Brand</dt><dd>{s.brand}</dd>
-              <dt>Reason</dt><dd>{s.reason_code}</dd>
+              <dt>Reason</dt><dd>{label(s.reason_code)}</dd>
               <dt>Courier remark</dt><dd>{s.courier_remark ?? "–"}</dd>
               <dt>Attempt</dt><dd>{s.attempt_no ?? "–"}</dd>
               <dt>COD</dt><dd>{s.cod_amount != null ? `₹${s.cod_amount}` : "–"}</dd>

@@ -79,3 +79,12 @@ export function usePoll<T>(load: () => Promise<T>, ms: number, deps: unknown[]) 
   }, deps);
   return { data, error, refresh };
 }
+
+const LANG_NAMES: Record<string, string> = { en: "English", hinglish: "Hinglish", hi: "Hindi", ta: "Tamil" };
+// "CUSTOMER_NOT_REACHABLE" -> "Customer not reachable"; language codes -> names.
+export function label(value: string | null | undefined): string {
+  if (!value) return "–";
+  if (LANG_NAMES[value]) return LANG_NAMES[value];
+  const s = value.replace(/_/g, " ").toLowerCase();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}

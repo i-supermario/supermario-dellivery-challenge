@@ -120,3 +120,27 @@ dd { margin: 0; word-break: break-word; }
 .phone-input { display: flex; gap: 8px; padding: 8px; background: #f0f0f0; }
 .phone-input input { flex: 1; border-radius: 20px; padding: 10px 14px; }
 .phone-input button { border-radius: 50%; width: 42px; height: 42px; padding: 0; background: #128c7e; border-color: #128c7e; }
+
+/* conversations list cleanup */
+button.secondary { background: #fff; color: var(--text); border-color: var(--line); }
+button.secondary:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.toolbar.card { padding: 10px 12px; }
+.toolbar input[type="search"] { flex: 1 1 260px; }
+.toolbar select.active { border-color: var(--accent); background: #f3f6fe; }
+.list-head { display: flex; align-items: baseline; gap: 10px; margin: 4px 2px 8px; }
+table.list { border-collapse: separate; border-spacing: 0; }
+table.list td { vertical-align: middle; }
+table.list tbody tr:last-child td { border-bottom: none; }
+table.list th { position: sticky; top: 49px; z-index: 1; text-transform: uppercase; letter-spacing: .04em; font-size: 11px; }
+table.list tr.row-link { cursor: pointer; }
+table.list tr.row-link:hover { background: #f7f9fc; }
+table.list tr.attention { box-shadow: inset 3px 0 0 var(--warn); }
+table.list tr.attention:hover { background: #fff1d6; }
+td.status { display: flex; flex-wrap: wrap; gap: 4px; }
+td.empty { padding: 32px; }
+.awb { font-family: ui-monospace, Menlo, monospace; font-weight: 600; }
+.right { text-align: right !important; }
+.nowrap { white-space: nowrap; }
+.badge.outline { background: none; border: 1px solid var(--line); color: var(--muted); }
+.badge.attn { background: var(--warn-bg); color: var(--warn); border: 1px solid #f5c46b; }
+.badge.s-COLLECTING { background: #e0f2fe; color: #0369a1; }
