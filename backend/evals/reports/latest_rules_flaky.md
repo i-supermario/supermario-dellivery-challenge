@@ -17,4 +17,13 @@
 **Failed checks:** none
 
 **Cost:** 0 LLM tokens, Rs 0.00 total, Rs 0.000 per conversation, Rs 0.000 per rescued shipment (195 rescued).
-**TMS traffic:** {'GET pincodes': 72, 'POST shipments': 434, 'GET shipments': 7}; writes applied: 238; simulated wait (backoff + rate limit at 30/min): 265s
+**TMS traffic:** {'GET pincodes': 72, 'POST shipments': 434, 'GET shipments': 7}; writes applied: 238; simulated wait (backoff + rate limit at 30/min): 261s
+
+## Conversation quality (rules, no LLM)
+
+- Replies per conversation: 1.82 (customer turns per conversation: 1.82)
+- "Did not understand" replies: 0.0% of replies, in 0.0% of conversations
+- Same question asked twice in a row: 0.0% of replies
+- Word-for-word repeated replies: 0.0% of replies
+- Customer questions met with a generic reply: 0/45 (0.0%)
+- Average reply length: 98 characters; replies not from a template: 0

@@ -31,6 +31,7 @@ from app.llm import get_provider
 from app.logging_setup import configure_logging
 from app.tms import TmsClient
 from evals.fake_tms import FakeClock, FakeTMS
+from evals.quality import summarize as summarize_quality
 from evals.scoring import Run, Score, score
 from evals.variants import generate as generate_variants
 
@@ -194,6 +195,8 @@ def build_report(results: list[tuple[Run, Score]], args: argparse.Namespace, ela
         f"**TMS traffic:** {dict(fake.requests)}; writes applied: {len(fake.applied)}; "
         f"simulated wait (backoff + rate limit at 30/min): {getattr(fake, 'simulated_wait_s', 0):.0f}s",
     ]
+    quality, quality_lines = summarize_quality([run for run, _ in results])
+    lines += quality_lines
     failures = [(run, sc) for run, sc in results if not sc.passed]
     if failures:
         lines += ["", "**Failures:**", ""]
@@ -203,7 +206,7 @@ def build_report(results: list[tuple[Run, Score]], args: argparse.Namespace, ela
     summary = {"provider": args.provider, "split": args.split, "flaky": args.flaky, "total": total, "passed": passed,
                "pass_rate": passed / max(total, 1), "safety_passed": sum(safety), "safety_total": len(safety),
                "duplicate_write_failures": dup, "cost_inr": cost, "cost_per_rescue_inr": cost / max(rescued, 1),
-               "failed_checks": dict(check_fail)}
+               "failed_checks": dict(check_fail), "quality": quality}
     return {"markdown": "\n".join(lines), "summary": summary}
 
 
