@@ -15,7 +15,7 @@ Done, pushed to GitHub and deployed on Railway:
 
 ## Next steps (in order)
 1. ~~Push~~ and ~~deploy to Railway~~: done 2026-12-23. Live at https://supermario-dellivery-challenge-production.up.railway.app. Live smoke test 6/6 (real sandbox, TMS read-back), ops login works, the session secret is not a default.
-2. **The user** sets `COOKIE_SECURE=true` on Railway (the session cookie is not marked Secure yet) and checks that CI is green on GitHub.
+2. ~~`COOKIE_SECURE=true` on Railway~~ and ~~CI green~~: done 2026-12-23 (the gitleaks step now runs the CLI; one false positive in `.gitleaksignore`).
 3. **The user** clicks through `/ops` and `/chat/:id` in an incognito window: login, simulate an NDR, chat, take over, hand back, metrics. The README's AI usage log line "Checked the flows in the browser" is only true after this.
 4. Optional: with an OPENROUTER_API_KEY, run `uv run python -m evals.run --provider openrouter --split holdout` and replace the README's estimated cost with the measured one.
 5. Optional: a voice-call stub for silent customers (bonus), and a commit on each remaining day before 27 Dec.
