@@ -25,6 +25,8 @@ MAX_NEW_CONVERSATIONS_PER_POLL = 100  # pace outreach so a backlog does not floo
 def poll_ndrs(db: Session, deps: svc.Deps) -> int:
     """Ingest open NDRs for every polling tenant and open conversations for new ones."""
     started = 0
+    if not deps.settings.poll_ndrs:
+        return started
     for tenant in db.scalars(select(Tenant).where(Tenant.poll_enabled.is_(True))).all():
         try:
             for ndr in deps.tms.iter_ndrs(tenant.api_key, status="open"):

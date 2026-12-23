@@ -11,15 +11,16 @@ Done, pushed to GitHub and deployed on Railway:
 - Rules extractor hardened against unseen phrasings (clock times, calendar dates, "in N days", ruled-out days, "come again", more refusal/abuse phrasings, Tamil in Roman script, Hindi/Tamil address labels), with regression tests.
 - LLM provider `openrouter` (open-weights models, default `qwen/qwen3-235b-a22b-2507`) added next to `anthropic`, with a rules fallback. Not yet run against the real API (no key yet).
 - Generated variants (`evals/variants.py`, 1,475 cases from the samples' building blocks: recombined, piecemeal, rephrased, noisy). The first run found 141 failures; all fixed (language stickiness, bare openers, keyword-less address lines, Hindi/Tamil "cancel"/"discount"). Now a CI gate at 100%.
-- Results: pytest 89/89. Eval with rules provider: 316/316, variants 1,491/1,491, flaky mode 316/316 with 0 duplicates, holdout 92/92. Live smoke test 6/6 against the real sandbox.
+- Results: pytest 90/90. Eval with rules provider: 316/316, variants 1,491/1,491, flaky mode 316/316 with 0 duplicates, holdout 92/92. Live smoke test 6/6 against the real sandbox.
 
 ## Next steps (in order)
 1. ~~Push~~ and ~~deploy to Railway~~: done 2026-12-23. Live at https://supermario-dellivery-challenge-production.up.railway.app. Live smoke test 6/6 (real sandbox, TMS read-back), ops login works, the session secret is not a default.
-2. ~~`COOKIE_SECURE=true` on Railway~~ and ~~CI green~~: done 2026-12-23 (the gitleaks step now runs the CLI; one false positive in `.gitleaksignore`).
-3. **The user** clicks through `/ops` and `/chat/:id` in an incognito window: login, simulate an NDR, chat, take over, hand back, metrics. The README's AI usage log line "Checked the flows in the browser" is only true after this.
-4. Optional: with an OPENROUTER_API_KEY, run `uv run python -m evals.run --provider openrouter --split holdout` and replace the README's estimated cost with the measured one.
-5. Optional: a voice-call stub for silent customers (bonus), and a commit on each remaining day before 27 Dec.
-6. Submit: repo link, live link, the 3-line summary (regenerate it from the README), declaration.
+2. Local-first loop: `Makefile` (check, dev, smoke-local, smoke-prod), `POLL_NDRS=false` for local runs, branch → CI → merge → Railway. See README "Local first, then production".
+3. ~~`COOKIE_SECURE=true` on Railway~~ and ~~CI green~~: done 2026-12-23 (the gitleaks step now runs the CLI; one false positive in `.gitleaksignore`).
+4. **The user** clicks through `/ops` and `/chat/:id` in an incognito window: login, simulate an NDR, chat, take over, hand back, metrics. The README's AI usage log line "Checked the flows in the browser" is only true after this.
+5. Optional: with an OPENROUTER_API_KEY, run `uv run python -m evals.run --provider openrouter --split holdout` and replace the README's estimated cost with the measured one.
+6. Optional: a voice-call stub for silent customers (bonus), and a commit on each remaining day before 27 Dec.
+7. Submit: repo link, live link, the 3-line summary (regenerate it from the README), declaration.
 
 ## Known limitations
 - The rules extractor was tuned on the sample data, so hidden conversations will likely score lower. Claude is the fallback option.

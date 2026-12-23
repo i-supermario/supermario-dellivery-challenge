@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     reminder_after_min: float = 30.0
     handoff_after_min: float = 60.0  # after the reminder
     poll_interval_s: int = 300
+    poll_ndrs: bool = True  # false locally: no bulk import of the seeded NDRs; "Simulate NDR" still works
     worker_tick_s: int = 10
     run_worker_in_api: bool = False  # single-service deploys: run the worker loop inside the API process
     ops_contact: str = "1800-419-0000"

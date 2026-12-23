@@ -51,11 +51,32 @@ uv run uvicorn app.main:app --reload            # http://localhost:8000
 
 Production-like stack (API + separate worker + Postgres): `docker compose up --build`.
 
+### Local first, then production
+
+Production (Railway) redeploys on every push to `main`, so changes are proven locally first, on a branch.
+
+| Step | Command | What it proves |
+|---|---|---|
+| 1. Change on a branch | `git switch -c fix/<name>` | `main` = what graders see |
+| 2. Fast checks | `make check` | lint, types, 90 tests, eval gates (samples, flaky TMS, 1,475 variants) |
+| 3. Run it | `make dev` → http://localhost:8000/ops | the real app and worker against the TMS sandbox |
+| 4. Live scenarios | `make smoke-local` (with `make dev` running) | 6 conversations through the eval hooks, each checked by reading the TMS back |
+| 5. Click through | `/ops` → Simulate NDR → open the chat → take over / hand back | the UI and the timeline |
+| 6. CI | `git push -u origin fix/<name>` | the same checks plus the Postgres migration and the secrets scan |
+| 7. Release | merge into `main` | Railway deploys |
+| 8. Verify production | `make smoke-prod` | the same 6 scenarios against the live URL |
+
+Local `backend/.env` for this loop:
+- `TMS_API_KEY`: a sandbox key **different from production's**, so local tests never show up in the production console.
+- `POLL_NDRS=false`: the worker does not import the sandbox's 2,000 seeded NDRs. Use "Simulate NDR" to create one at a time.
+- `REMINDER_AFTER_MIN=2`, `HANDOFF_AFTER_MIN=4`: the reminder and the handoff happen within minutes.
+- `EVAL_HOOKS_ENABLED=true`, `OPT_OUT_SCOPE=shipment`: same as production.
+
 Checks:
 
 ```bash
 cd backend
-uv run pytest -q              # 89 tests, including the eval-harness gates
+uv run pytest -q              # 90 tests, including the eval-harness gates
 uv run ruff check . && uv run mypy app evals
 uv run python -m evals.run --extra --flaky -v   # full eval report with transcripts of failures
 ```
@@ -74,6 +95,7 @@ All settings are environment variables; see [.env.example](.env.example). The im
 | `RUN_WORKER_IN_API` | `false` | `true` for a single-service deploy |
 | `OPS_USERS`, `SESSION_SECRET`, `COOKIE_SECURE` | dev values | console logins and the session cookie. The app refuses to start with the default secret when `COOKIE_SECURE=true`. |
 | `REMINDER_AFTER_MIN`, `HANDOFF_AFTER_MIN` | 30, 60 | one reminder, then hand to ops |
+| `POLL_NDRS` | `true` | `false` locally: the worker skips the NDR feed ("Simulate NDR" still works) |
 
 Per-brand tone, allowed actions and languages: [backend/app/brands.yaml](backend/app/brands.yaml).
 

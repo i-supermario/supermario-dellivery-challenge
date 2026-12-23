@@ -22,9 +22,10 @@ Read this first in any new chat. It records what the project is, what has been d
 - The Docker daemon is not running locally, so the image has not been built yet. There is no `ant` CLI and no ANTHROPIC_API_KEY.
 
 ## Commands
+`make check | dev | smoke-local | smoke-prod` from the repo root (see the Makefile). Production redeploys on every push to `main`: test locally and on a branch first.
 ```bash
 cd backend
-uv run pytest -q                                   # 89 tests, includes eval gates (tests/test_evals.py: samples >=97%, variants 100%)
+uv run pytest -q                                   # 90 tests, includes eval gates (tests/test_evals.py: samples >=97%, variants 100%)
 uv run ruff check . && uv run mypy app evals
 uv run python -m evals.run --extra --flaky -v      # eval harness; reports -> evals/reports/
 uv run python -m evals.run --extra --variants -v   # + 1,475 generated variants of the samples

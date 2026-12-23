@@ -137,3 +137,18 @@ def test_serves_built_web_app_with_spa_fallback(tmp_path, monkeypatch):
     assert c.get("/assets/app.js").text == "console.log(1)"
     assert c.get("/api/unknown").status_code == 404
     assert c.get("/healthz").json() == {"status": "ok"}
+
+
+def test_worker_poll_imports_new_ndrs_unless_poll_ndrs_is_off(db, deps, fake_tms):
+    from dataclasses import replace
+
+    from app import conversations as svc
+    from app.worker import poll_ndrs
+    from tests.conftest import make_ndr
+
+    fake_tms.add_ndr(make_ndr("AWB1"))
+    svc.get_or_create_tenant(db, "k", poll_enabled=True)
+    db.commit()
+    assert poll_ndrs(db, replace(deps, settings=deps.settings.model_copy(update={"poll_ndrs": False}))) == 0
+    assert poll_ndrs(db, deps) == 1
+    assert poll_ndrs(db, deps) == 0  # already imported
