@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     # "phone": STOP blocks every shipment of that customer (legal default).
     # "shipment": only that shipment. Use for the sandbox, where all test NDRs share one phone number.
     opt_out_scope: str = "phone"
+    # The TMS sandbox gives every NDR the brand Wakefit. True: swap in a brand from brands.yaml (by AWB) on poll and
+    # "Simulate NDR", so the desk shows per-brand behaviour. Never set this against a real TMS.
+    sandbox_random_brands: bool = False
 
     # Ops console auth
     ops_users: str = "ops:ops123,lead:lead123"  # user:password pairs

@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app import agent
 from app.agent import Context, Reply
-from app.brands import get_brand_config
+from app.brands import demo_brand, get_brand_config
 from app.config import Settings
 from app.db import Conversation, Message, Shipment, Tenant, TmsWrite, to_db_time
 from app.llm import ExtractContext, LLMProvider
@@ -124,6 +124,11 @@ def get_or_create_tenant(db: Session, api_key: str, name: str = "tenant", poll_e
         db.add(tenant)
         db.flush()
     return tenant
+
+
+def sandbox_ndr(ndr: dict[str, Any], settings: Settings) -> dict[str, Any]:
+    """Apply SANDBOX_RANDOM_BRANDS to an NDR from the sandbox feed (poll or simulate, not the eval hook)."""
+    return {**ndr, "brand": demo_brand(ndr["awb"])} if settings.sandbox_random_brands else ndr
 
 
 def upsert_shipment(db: Session, tenant: Tenant, ndr: dict[str, Any]) -> tuple[Shipment, bool]:

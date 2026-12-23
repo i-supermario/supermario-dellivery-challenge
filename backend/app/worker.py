@@ -30,7 +30,7 @@ def poll_ndrs(db: Session, deps: svc.Deps) -> int:
     for tenant in db.scalars(select(Tenant).where(Tenant.poll_enabled.is_(True))).all():
         try:
             for ndr in deps.tms.iter_ndrs(tenant.api_key, status="open"):
-                shipment, new = svc.upsert_shipment(db, tenant, ndr)
+                shipment, new = svc.upsert_shipment(db, tenant, svc.sandbox_ndr(ndr, deps.settings))
                 db.commit()
                 if new:
                     svc.start_conversation(db, shipment, now_ist(), deps.settings)

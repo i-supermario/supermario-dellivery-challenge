@@ -1,10 +1,13 @@
 """Per-brand settings (tone, allowed actions, languages), loaded from brands.yaml."""
 
+import zlib
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
 import yaml
+
+BRANDS_YAML = str(Path(__file__).with_name("brands.yaml"))
 
 ALL_ACTIONS = ("reattempt", "address", "prepaid", "rto")
 ALL_LANGS = ("en", "hinglish", "hi", "ta")
@@ -25,7 +28,13 @@ def _load(path: str) -> dict[str, dict]:
     return yaml.safe_load(Path(path).read_text()) or {}
 
 
-def get_brand_config(brand: str, path: str = str(Path(__file__).with_name("brands.yaml"))) -> BrandConfig:
+def demo_brand(awb: str) -> str:
+    """A configured brand picked from the AWB, stable across polls (crc32, not hash(): that changes per process)."""
+    names = sorted(k for k in _load(BRANDS_YAML) if k != "default")
+    return names[zlib.crc32(awb.encode()) % len(names)]
+
+
+def get_brand_config(brand: str, path: str = BRANDS_YAML) -> BrandConfig:
     data = _load(path)
     merged = {**data.get("default", {}), **(data.get(brand) or {})}
     return BrandConfig(

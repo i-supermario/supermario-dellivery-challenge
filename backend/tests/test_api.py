@@ -154,3 +154,23 @@ def test_worker_poll_imports_new_ndrs_unless_poll_ndrs_is_off(db, deps, fake_tms
     assert poll_ndrs(db, replace(deps, settings=deps.settings.model_copy(update={"poll_ndrs": False}))) == 0
     assert poll_ndrs(db, deps) == 1
     assert poll_ndrs(db, deps) == 0  # already imported
+
+
+def test_sandbox_random_brands_swaps_the_sandbox_brand_stably(db, deps, fake_tms):
+    from dataclasses import replace
+
+    from app import conversations as svc
+    from app.brands import demo_brand
+    from app.db import Shipment
+    from app.worker import poll_ndrs
+    from tests.conftest import make_ndr
+
+    awbs = [f"AWB{i}" for i in range(20)]
+    for awb in awbs:
+        fake_tms.add_ndr({**make_ndr(awb), "brand": "Wakefit"})
+    svc.get_or_create_tenant(db, "k", poll_enabled=True)
+    db.commit()
+    poll_ndrs(db, replace(deps, settings=deps.settings.model_copy(update={"sandbox_random_brands": True})))
+    stored = {s.awb: s.brand for s in db.query(Shipment)}
+    assert stored == {awb: demo_brand(awb) for awb in awbs}
+    assert len(set(stored.values())) > 2

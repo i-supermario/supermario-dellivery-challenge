@@ -11,7 +11,8 @@ Done, pushed to GitHub and deployed on Railway:
 - Rules extractor hardened against unseen phrasings (clock times, calendar dates, "in N days", ruled-out days, "come again", more refusal/abuse phrasings, Tamil in Roman script, Hindi/Tamil address labels), with regression tests.
 - LLM provider `openrouter` (open-weights models, default `qwen/qwen3-235b-a22b-2507`) added next to `anthropic`, with a rules fallback. Not yet run against the real API (no key yet).
 - Generated variants (`evals/variants.py`, 1,475 cases from the samples' building blocks: recombined, piecemeal, rephrased, noisy). The first run found 141 failures; all fixed (language stickiness, bare openers, keyword-less address lines, Hindi/Tamil "cancel"/"discount"). Now a CI gate at 100%.
-- Results: pytest 90/90. Eval with rules provider: 316/316, variants 1,491/1,491, flaky mode 316/316 with 0 duplicates, holdout 92/92. Live smoke test 6/6 against the real sandbox.
+- 2026-12-23: ops list UI cleanup (readable labels, one status column, clickable rows, clear filters; pager fix). `SANDBOX_RANDOM_BRANDS=true` gives polled/simulated sandbox NDRs a brand from brands.yaml (the sandbox sends only Wakefit). **Not yet set on Railway.**
+- Results: pytest 93/93. Eval with rules provider: 316/316, variants 1,491/1,491, flaky mode 316/316 with 0 duplicates, holdout 92/92. Live smoke test 6/6 against the real sandbox.
 
 ## Next steps (in order)
 1. ~~Push~~ and ~~deploy to Railway~~: done 2026-12-23. Live at https://supermario-dellivery-challenge-production.up.railway.app. Live smoke test 6/6 (real sandbox, TMS read-back), ops login works, the session secret is not a default.

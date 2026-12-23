@@ -92,6 +92,7 @@ All settings are environment variables; see [.env.example](.env.example). The im
 | `EVAL_HOOKS_ENABLED` | `false` | turns on `/api/eval/*` |
 | `LLM_PROVIDER` | `rules` | `rules` = offline extractor (no data leaves the server); `anthropic` = Claude structured output (`ANTHROPIC_API_KEY`, `LLM_MODEL`); `openrouter` = open-weights model via OpenRouter (`OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, default `qwen/qwen3-235b-a22b-2507`). Both fall back to `rules` if the call fails. |
 | `OPT_OUT_SCOPE` | `phone` | `shipment` on the sandbox deployment, because every sandbox NDR has the same phone number |
+| `SANDBOX_RANDOM_BRANDS` | `false` | `true` on the sandbox deployment: every sandbox NDR is Wakefit, so polled and simulated NDRs get a brand from `brands.yaml` (stable per AWB). Never on a real TMS |
 | `RUN_WORKER_IN_API` | `false` | `true` for a single-service deploy |
 | `OPS_USERS`, `SESSION_SECRET`, `COOKIE_SECURE` | dev values | console logins and the session cookie. The app refuses to start with the default secret when `COOKIE_SECURE=true`. |
 | `REMINDER_AFTER_MIN`, `HANDOFF_AFTER_MIN` | 30, 60 | one reminder, then hand to ops |
@@ -106,6 +107,7 @@ Per-brand tone, allowed actions and languages: [backend/app/brands.yaml](backend
    - `EVAL_HOOKS_ENABLED=true`
    - `RUN_WORKER_IN_API=true`
    - `OPT_OUT_SCOPE=shipment`
+   - `SANDBOX_RANDOM_BRANDS=true`
    - `TMS_API_KEY=<sandbox key>`
    - `SESSION_SECRET=<random>`
    - `COOKIE_SECURE=true`
