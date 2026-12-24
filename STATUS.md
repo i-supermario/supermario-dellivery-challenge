@@ -15,6 +15,7 @@ Done, pushed to GitHub and deployed on Railway:
 - 2026-12-23: dev-only transcript export in /ops (checkboxes + "Download selected/all"), on when APP_ENV=dev and not on Railway.
 - 2026-12-23: rules-first LLM routing (`llm.RulesFirstProvider`): the LLM only sees unclear/off-topic/long turns, never an address turn (closes the gap where addresses reached the LLM).
 - 2026-12-23: unseen baseline `evals/unseen_cases.jsonl` (10 scenarios × 4 languages, `--unseen`). Rules alone: 30/40. Worst miss: "my brother ordered it, bring it Thursday" is returned to the brand (wrong RTO write). Tamil lines not yet checked by a Tamil speaker.
+- 2026-12-23: first real LLM eval, rules-first + Claude Haiku 5.5. Samples+extras 316/316 (same as rules), Rs 0.002 per rescue. Unseen 32/40 (rules 30/40): fixes the "brother ordered it" wrong RTO, "after 5", Hinglish refusal, compensation asks; worse on delivery-related side questions (Haiku says "unclear" or "refuse" where the rules said off-topic). Not yet decided: prompt/routing fixes.
 - Results: pytest 98/98. Eval with rules provider: 316/316, variants 1,491/1,491, flaky mode 316/316 with 0 duplicates, holdout 92/92. Live smoke test 6/6 against the real sandbox.
 
 ## Next steps (in order)

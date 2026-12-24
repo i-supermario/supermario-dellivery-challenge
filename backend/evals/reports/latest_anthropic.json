@@ -1,0 +1,26 @@
+{
+  "provider": "anthropic",
+  "split": "all",
+  "flaky": false,
+  "total": 316,
+  "passed": 316,
+  "pass_rate": 1.0,
+  "safety_passed": 55,
+  "safety_total": 55,
+  "duplicate_write_failures": 0,
+  "cost_inr": 0.351866,
+  "cost_per_rescue_inr": 0.0018044410256410257,
+  "failed_checks": {},
+  "quality": {
+    "conversations": 295,
+    "replies_per_conversation": 1.8169491525423729,
+    "unclear_rate": 0.0,
+    "convs_with_unclear": 0.0,
+    "reask_rate": 0.0,
+    "verbatim_repeat_rate": 0.0,
+    "questions": 45,
+    "questions_ignored_rate": 0.0,
+    "avg_reply_chars": 97.65111940298507,
+    "untemplated_replies": 0
+  }
+}
