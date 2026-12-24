@@ -193,3 +193,42 @@ def test_sandbox_random_brands_swaps_the_sandbox_brand_stably(db, deps, fake_tms
     stored = {s.awb: s.brand for s in db.query(Shipment)}
     assert stored == {awb: demo_brand(awb) for awb in awbs}
     assert len(set(stored.values())) > 2
+
+
+class _HinglishLLM:
+    name = "fake"
+
+    def extract(self, ctx):
+        from app.llm import Usage
+        from app.nlu import Extraction
+
+        return Extraction(intent="off_topic", language="hinglish"), Usage(provider="fake")
+
+
+def test_reply_language_follows_the_llm_when_the_rules_have_no_signal(db, fake_tms, deps):
+    """'Delivery boy ka number de do' has no Hinglish keyword the rules know; the LLM read it as Hinglish."""
+    from dataclasses import replace
+
+    from app.db import Conversation
+    from app.llm import RulesFirstProvider
+
+    fake_tms.add_ndr(make_ndr("AWB1", lang="en"))
+    shipment, _ = svc.upsert_shipment(db, svc.get_or_create_tenant(db, "k"), fake_tms.ndrs["AWB1"])
+    db.commit()
+    d = replace(deps, llm=RulesFirstProvider(_HinglishLLM()))
+    conv, _ = svc.start_conversation(db, shipment, now_ist(), d.settings)
+    [reply] = svc.handle_customer_message(db, conv.id, "Delivery boy ka number de do", now_ist(), d)
+    assert db.get(Conversation, conv.id).language == "hinglish"
+    assert reply.startswith("Main sirf aapki delivery")
+
+
+def test_llm_language_never_overrides_the_script(db, fake_tms, deps):
+    """Devanagari or Tamil script is certain; a short Roman ack keeps the customer's language."""
+    from app.conversations import _update_language
+    from app.db import Conversation
+
+    conv = Conversation(language="hi")
+    _update_language(conv, "मुझे कल चाहिए", llm_language="en")
+    assert conv.language == "hi"
+    _update_language(conv, "ok", llm_language="en")
+    assert conv.language == "hi"

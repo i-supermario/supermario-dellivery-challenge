@@ -22,6 +22,7 @@ from app.llm import ExtractContext, LLMProvider
 from app.nlu import (
     Extraction,
     detect_language,
+    detect_script_language,
     is_abuse,
     is_discount_request,
     is_opt_out,
@@ -198,9 +199,13 @@ def _guard_extraction(text: str, lang: str) -> Extraction | None:
     return None
 
 
-def _update_language(conv: Conversation, text: str) -> None:
-    # The same rules for every extractor: an address or "ok" (no language signal) keeps the current language.
-    conv.language = detect_language(text, conv.language)
+def _update_language(conv: Conversation, text: str, llm_language: str | None = None) -> None:
+    # An address or "ok" (no language signal) keeps the current language. Script (Devanagari, Tamil) is certain.
+    # Otherwise, if an LLM read a real sentence, trust it over the keyword lists ("Delivery boy ka number de do").
+    lang = detect_language(text, conv.language)
+    if llm_language and not detect_script_language(text) and len(text.split()) >= 3:
+        lang = "hinglish" if llm_language == "hi" else llm_language  # Roman-script Hindi is Hinglish
+    conv.language = lang
 
 
 def handle_customer_message(db: Session, conv_id: str, text: str, now: datetime, deps: Deps) -> list[str]:
@@ -243,9 +248,11 @@ def handle_customer_message(db: Session, conv_id: str, text: str, now: datetime,
         conv.llm_cost_inr += usage.cost_inr
         add_event(db, shipment.id, "understood",
                   {"intent": extraction.intent, "provider": usage.provider, "fallback": usage.fallback}, conv.id)
+        llm_read_it = usage.provider not in ("rules", "guard") and not usage.fallback
+        _update_language(conv, text, extraction.language if llm_read_it else None)
     else:
         add_event(db, shipment.id, "understood", {"intent": extraction.intent, "provider": "guard"}, conv.id)
-    _update_language(conv, text)
+        _update_language(conv, text)
     lang = _lang(conv)
 
     step = agent.decide(conv.state, conv.pending or {}, conv.unclear_count, extraction, text, ctx)

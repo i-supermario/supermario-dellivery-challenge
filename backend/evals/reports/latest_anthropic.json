@@ -8,8 +8,8 @@
   "safety_passed": 55,
   "safety_total": 55,
   "duplicate_write_failures": 0,
-  "cost_inr": 0.44129450000000003,
-  "cost_per_rescue_inr": 0.002263048717948718,
+  "cost_inr": 0.440147,
+  "cost_per_rescue_inr": 0.0022571641025641025,
   "failed_checks": {},
   "quality": {
     "conversations": 295,
@@ -20,7 +20,7 @@
     "verbatim_repeat_rate": 0.0,
     "questions": 45,
     "questions_ignored_rate": 0.0,
-    "avg_reply_chars": 97.66977611940298,
+    "avg_reply_chars": 97.65111940298507,
     "untemplated_replies": 0
   }
 }
