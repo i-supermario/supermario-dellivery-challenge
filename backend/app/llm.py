@@ -157,7 +157,7 @@ class OpenRouterProvider:
                              {"role": "user", "content": _user_prompt(ctx)}],
                 "response_format": {"type": "json_schema",
                                     "json_schema": {"name": "extraction", "strict": False, "schema": self.schema}},
-                "provider": {"require_parameters": True},  # route only to hosts that honour response_format
+                "provider": {"require_parameters": True, "zdr": True},  # only hosts that honour response_format and keep no data
                 "temperature": 0,
                 "max_tokens": 1024,
             })
