@@ -15,7 +15,7 @@ import httpx
 import structlog
 
 from app.config import Settings
-from app.nlu import Extraction, extract_rules
+from app.nlu import Extraction, extract_rules, looks_like_address
 
 log = structlog.get_logger()
 
@@ -29,6 +29,7 @@ class ExtractContext:
     today: date
     last_agent_message: str = ""  # already PII-masked
     current_language: str | None = None
+    awaiting: str | None = None  # the address part or detail we asked for, if any
 
 
 @dataclass
@@ -172,9 +173,33 @@ class OpenRouterProvider:
             return _fallback(ctx, e)
 
 
+ADDRESS_PARTS = ("line1", "landmark", "pincode")
+LONG_MESSAGE_WORDS = 12  # longer messages mix things ("why didn't he come today, I was home"): let the LLM read them
+
+
+class RulesFirstProvider:
+    """Rules first; the LLM only for turns the rules can't read confidently. Address turns never leave the server.
+
+    Most turns are a plain "yes" or a clear day and slot, which the rules read for free and instantly. Every TMS write
+    still needs the customer's "yes" to a confirmation, so a rules misread is caught before anything is written.
+    """
+
+    def __init__(self, llm: LLMProvider):
+        self.llm = llm
+        self.name = llm.name
+
+    def extract(self, ctx: ExtractContext) -> tuple[Extraction, Usage]:
+        rules, usage = RulesProvider().extract(ctx)
+        if ctx.awaiting in ADDRESS_PARTS or rules.intent == "address_change" or looks_like_address(ctx.text):
+            return rules, usage  # legal: no addresses in third-party AI logs
+        if rules.intent in ("unclear", "off_topic") or len(ctx.text.split()) > LONG_MESSAGE_WORDS:
+            return self.llm.extract(ctx)
+        return rules, usage
+
+
 def get_provider(settings: Settings) -> LLMProvider:
     if settings.llm_provider == "anthropic":
-        return AnthropicProvider(settings)
+        return RulesFirstProvider(AnthropicProvider(settings))
     if settings.llm_provider == "openrouter":
-        return OpenRouterProvider(settings)
+        return RulesFirstProvider(OpenRouterProvider(settings))
     return RulesProvider()

@@ -39,7 +39,7 @@ One Python service (FastAPI) holds the agent, the TMS integration and the ops AP
 2. **Record.** The message and a timeline event are stored.
 3. **Silence checks.** Opted out → silence. Human mode → silence (ops is typing).
 4. **Guards.** Regex checks for STOP, abuse and discount/refund run first in 4 languages and need no LLM. "stop wasting my time" counts as abuse, not opt-out.
-5. **Extract.** Otherwise the text, with name, phone and email masked, goes to the extractor. It returns a Pydantic `Extraction`: intent, language, day_offset, slot, line1, landmark, pincode.
+5. **Extract.** Otherwise the text, with name, phone and email masked, goes to the extractor. It returns a Pydantic `Extraction`: intent, language, day_offset, slot, line1, landmark, pincode. With an LLM configured, `RulesFirstProvider` runs the rules first and calls the LLM only when they return unclear or off-topic, or the message is long (over 12 words). Address turns (we asked for an address part, or the message holds a pincode-like number or an address word) are always read by the rules: addresses never reach a third-party AI.
    - Providers: `rules` (offline, default) or `anthropic` (Claude structured output).
    - If Claude fails, the rules extractor runs instead.
 6. **Decide.** `agent.decide` is a pure function of state, pending fields, extraction and context. It validates the date (0..3 days, no Sunday, the slot hasn't passed), the 6-digit pincode, serviceability via the TMS, and the brand's allowed actions. It returns the next state plus reply **template keys**. It never returns free text.
@@ -94,7 +94,7 @@ shortcut: in-memory limiter. With more than one API replica, move it to Redis or
 **Pagination.** `iter_ndrs` walks `page` until `next_page` is null. The worker caps new conversations per poll at 100, so one huge backlog doesn't starve write retries.
 
 **Safety.**
-- PII masking runs on LLM input, and a structlog processor masks log fields.
+- PII masking runs on LLM input, and a structlog processor masks log fields. Address turns never go to the LLM at all (`llm.RulesFirstProvider`).
 - Replies come only from templates, and a test scans all templates in all 4 languages for promise words.
 - STOP is checked before the LLM, triggers a TMS opt-out write and is enforced in `send()`.
 - `OPT_OUT_SCOPE=phone` blocks every shipment for that phone (legal default). `shipment` exists because every sandbox NDR shares one phone number.

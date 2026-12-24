@@ -90,7 +90,7 @@ All settings are environment variables; see [.env.example](.env.example). The im
 | `DATABASE_URL` | `sqlite:///./dellivery.db` | Postgres URL in production |
 | `TMS_API_KEY` | – | default tenant: the worker polls its NDR feed, and "Simulate NDR" uses it |
 | `EVAL_HOOKS_ENABLED` | `false` | turns on `/api/eval/*` |
-| `LLM_PROVIDER` | `rules` | `rules` = offline extractor (no data leaves the server); `anthropic` = Claude structured output (`ANTHROPIC_API_KEY`, `LLM_MODEL`); `openrouter` = open-weights model via OpenRouter (`OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, default `qwen/qwen3-235b-a22b-2507`). Both fall back to `rules` if the call fails. |
+| `LLM_PROVIDER` | `rules` | `rules` = offline extractor (no data leaves the server); `anthropic` = Claude structured output (`ANTHROPIC_API_KEY`, `LLM_MODEL`); `openrouter` = open-weights model via OpenRouter (`OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, default `qwen/qwen3-235b-a22b-2507`). Both fall back to `rules` if the call fails. With an LLM set, the rules still read every turn first; the LLM gets only unclear, off-topic or long messages, and never an address. |
 | `OPT_OUT_SCOPE` | `phone` | `shipment` on the sandbox deployment, because every sandbox NDR has the same phone number |
 | `SANDBOX_RANDOM_BRANDS` | `false` | `true` on the sandbox deployment: every sandbox NDR is Wakefit, so polled and simulated NDRs get a brand from `brands.yaml` (stable per AWB). Never on a real TMS |
 | `APP_ENV` | `dev` | `dev` turns on local-only tools in `/ops` (download transcripts of all or selected conversations). Off when `prod`, and always off on Railway (detected from `RAILWAY_ENVIRONMENT_NAME`) |

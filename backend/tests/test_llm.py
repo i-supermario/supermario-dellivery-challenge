@@ -38,3 +38,65 @@ def test_openrouter_falls_back_to_rules_on_error_or_bad_json() -> None:
         extraction, usage = _provider(httpx.MockTransport(lambda _req, r=resp: r)).extract(CTX)
         assert usage.fallback and usage.provider == "rules"
         assert extraction.intent == "reschedule" and extraction.day_offset == 1  # the rules extractor understood it
+
+
+class RecordingLLM:
+    """Stands in for a paid LLM: records what it was sent, answers with a fixed extraction."""
+
+    name = "fake"
+
+    def __init__(self) -> None:
+        self.seen: list[str] = []
+
+    def extract(self, ctx: ExtractContext):  # type: ignore[no-untyped-def]
+        from app.llm import Usage
+        from app.nlu import Extraction
+
+        self.seen.append(ctx.text)
+        return Extraction(intent="refuse"), Usage(provider="fake")
+
+
+def _ctx(text: str, awaiting: str | None = None) -> ExtractContext:
+    return ExtractContext(text=text, reason_code="ADDRESS_ISSUE", state="COLLECTING", pending_action=None,
+                          today=date(2026, 12, 21), awaiting=awaiting)
+
+
+def test_address_turns_never_reach_the_llm() -> None:
+    from app.llm import RulesFirstProvider
+
+    llm = RecordingLLM()
+    p = RulesFirstProvider(llm)
+    e, usage = p.extract(_ctx("The address is wrong. Flat 302, Shanti Apartments, Sector 21, near SBI ATM, pincode 560038"))
+    assert e.intent == "address_change" and e.pincode == "560038" and usage.provider == "rules"
+    # A bare reply while we wait for an address part is address data too, even if the rules cannot read it.
+    for awaiting, text in (("pincode", "its 56OO38 i think"), ("landmark", "the big blue temple, you cannot miss it")):
+        p.extract(_ctx(text, awaiting))
+    assert llm.seen == []
+
+
+def test_confident_rules_turns_skip_the_llm() -> None:
+    from app.llm import RulesFirstProvider
+
+    llm = RecordingLLM()
+    for text in ("Yes, correct", "kal shaam ko bhej do", "STOP"):
+        RulesFirstProvider(llm).extract(_ctx(text))
+    assert llm.seen == []
+
+
+def test_unclear_off_topic_or_long_turns_go_to_the_llm() -> None:
+    from app.llm import RulesFirstProvider
+
+    llm = RecordingLLM()
+    p = RulesFirstProvider(llm)
+    e, usage = p.extract(_ctx("What is the cricket score today?"))
+    assert (e.intent, usage.provider) == ("refuse", "fake")
+    p.extract(_ctx("hmm"))
+    p.extract(_ctx("why did your guy not come today, I was sitting at home the whole day waiting for him honestly"))
+    assert len(llm.seen) == 3
+
+
+def test_get_provider_wraps_every_real_llm_in_rules_first() -> None:
+    from app.llm import RulesFirstProvider, RulesProvider, get_provider
+
+    assert isinstance(get_provider(Settings(llm_provider="openrouter", openrouter_api_key="k")), RulesFirstProvider)
+    assert isinstance(get_provider(Settings(llm_provider="rules")), RulesProvider)

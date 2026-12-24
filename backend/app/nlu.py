@@ -225,6 +225,11 @@ _LANDMARK_PREFIX = re.compile(r"^(near|landmark|opp\.?|opposite|behind|next to|b
 _LANDMARK_SUFFIX = re.compile(r"^(.+?)\s+(ke paas|ke pass|ke saamne|ke samne|के पास|के सामने|அருகில்|அருகே|எதிரில்)$", re.I)
 _SPACED_PIN = re.compile(r"(?<!\d)([1-9]\d{2})[ -](\d{3})(?!\d)")
 _ADDRESS_INTRO_SEG = re.compile(r"address|\bpata\b|पता|முகவரி|wrong|galat|गलत|தவறு", re.I)
+def looks_like_address(text: str) -> bool:
+    """A pincode-like number or an address word: the message may hold address data (never sent to an LLM)."""
+    return bool(_PINCODE.search(_SPACED_PIN.sub(r"\1\2", text)) or _ADDRESS_WORDS.search(text))
+
+
 _PINCODE_LABEL = re.compile(r"^(pincode|pin code|pin|पिनकोड|பின்கோடு)\s*", re.I)
 
 

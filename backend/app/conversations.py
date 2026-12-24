@@ -236,6 +236,7 @@ def handle_customer_message(db: Session, conv_id: str, text: str, now: datetime,
             text=mask(text, names), reason_code=shipment.reason_code, state=conv.state,
             pending_action=(conv.pending or {}).get("action"), today=now.date(),
             last_agent_message=mask(last_agent, names), current_language=conv.language,
+            awaiting=(conv.pending or {}).get("awaiting"),
         ))
         conv.llm_tokens_in += usage.tokens_in
         conv.llm_tokens_out += usage.tokens_out
