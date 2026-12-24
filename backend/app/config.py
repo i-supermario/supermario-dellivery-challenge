@@ -25,12 +25,13 @@ class Settings(BaseSettings):
     llm_provider: str = "rules"
     anthropic_api_key: str = ""
     llm_model: str = "claude-opus-5-5"
-    llm_usd_per_mtok_in: float = 4.0  # Anthropic pricing; OpenRouter reports its own cost per call
-    llm_usd_per_mtok_out: float = 20.0
+    # Leave unset: the price follows LLM_MODEL (llm.CLAUDE_USD_PER_MTOK). Set both only for a model not in that table.
+    llm_usd_per_mtok_in: float | None = None
+    llm_usd_per_mtok_out: float | None = None
     openrouter_api_key: str = ""
     openrouter_model: str = "qwen/qwen3-235b-a22b-2507"
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
-    usd_to_inr: float = 85.0
+    usd_to_inr: float = 92.85  # ECB reference rate 2026-12-23 (frankfurter.dev). Set USD_TO_INR to your card's rate.
 
     # Behaviour
     eval_hooks_enabled: bool = False

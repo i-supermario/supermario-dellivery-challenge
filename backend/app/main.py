@@ -14,6 +14,7 @@ from sqlalchemy import text
 from app import routes_chat, routes_eval, routes_ops
 from app.config import get_settings
 from app.db import SessionLocal
+from app.llm import anthropic_prices
 from app.logging_setup import configure_logging
 
 log = structlog.get_logger()
@@ -40,6 +41,8 @@ def create_app() -> FastAPI:
     configure_logging(s.log_level, s.log_json)
     if s.cookie_secure and s.session_secret in DEFAULT_SECRETS:
         raise RuntimeError("SESSION_SECRET must be set to a random value in production (COOKIE_SECURE=true)")
+    if s.llm_provider == "anthropic":
+        anthropic_prices(s)  # no known price for LLM_MODEL: refuse to start rather than report wrong costs
     app = FastAPI(title="Dellivery NDR Rescue", version="1.0.0", lifespan=lifespan)
 
     @app.middleware("http")

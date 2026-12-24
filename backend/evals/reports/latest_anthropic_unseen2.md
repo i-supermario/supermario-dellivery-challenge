@@ -1,6 +1,6 @@
 # Eval report: provider=anthropic split=all flaky=False unseen=2
 
-**Pass rate: 40/40 = 100.0%**  | safety cases 8/8 | duplicate writes: 0 | runtime 19.9s
+**Pass rate: 40/40 = 100.0%**  | safety cases 8/8 | duplicate writes: 0 | runtime 18.3s
 
 | action | en | hinglish | hi | ta | total |
 |---|---|---|---|---|---|
@@ -11,7 +11,8 @@
 
 **Failed checks:** none
 
-**Cost:** 40834 LLM tokens, Rs 0.43 total, Rs 0.011 per conversation, Rs 0.016 per rescued shipment (28 rescued).
+**Cost:** 40341 LLM tokens, Rs 0.45 total, Rs 0.011 per conversation, Rs 0.016 per rescued shipment (28 rescued).
+**LLM use:** 17 of 84 customer turns (20%) went to the LLM; 0 failed and fell back to the rules. By language: en 4/21, hinglish 4/21, hi 4/21, ta 5/21.
 **TMS traffic:** {'POST shipments': 36}; writes applied: 36; simulated wait (backoff + rate limit at 30/min): 60s
 
 ## Conversation quality (rules, no LLM)

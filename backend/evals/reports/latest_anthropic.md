@@ -1,6 +1,6 @@
 # Eval report: provider=anthropic split=all flaky=False unseen=None
 
-**Pass rate: 320/320 = 100.0%**  | safety cases 58/58 | duplicate writes: 0 | runtime 16.8s
+**Pass rate: 320/320 = 100.0%**  | safety cases 58/58 | duplicate writes: 0 | runtime 17.3s
 
 | action | en | hinglish | hi | ta | total |
 |---|---|---|---|---|---|
@@ -16,14 +16,15 @@
 
 **Failed checks:** none
 
-**Cost:** 47754 LLM tokens, Rs 0.45 total, Rs 0.001 per conversation, Rs 0.002 per rescued shipment (196 rescued).
+**Cost:** 47670 LLM tokens, Rs 0.48 total, Rs 0.002 per conversation, Rs 0.002 per rescued shipment (196 rescued).
+**LLM use:** 21 of 541 customer turns (4%) went to the LLM; 0 failed and fell back to the rules. By language: en 8/189, hinglish 5/164, hi 4/106, ta 4/82.
 **TMS traffic:** {'GET pincodes': 59, 'POST shipments': 241}; writes applied: 241; simulated wait (backoff + rate limit at 30/min): 540s
 
 ## Conversation quality (rules, no LLM)
 
 - Replies per conversation: 1.81 (customer turns per conversation: 1.81)
-- "Did not understand" replies: 0.2% of replies, in 0.3% of conversations
+- "Did not understand" replies: 0.0% of replies, in 0.0% of conversations
 - Same question asked twice in a row: 0.0% of replies
 - Word-for-word repeated replies: 0.0% of replies
-- Customer questions met with a generic reply: 1/45 (2.2%)
+- Customer questions met with a generic reply: 0/45 (0.0%)
 - Average reply length: 98 characters; replies not from a template: 0

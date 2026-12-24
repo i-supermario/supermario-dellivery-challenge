@@ -28,7 +28,7 @@ def test_openrouter_parses_schema_output_and_cost() -> None:
     extraction, usage = _provider(httpx.MockTransport(handle)).extract(CTX)
     assert (extraction.intent, extraction.day_offset, extraction.slot) == ("reschedule", 1, "evening")
     assert usage.provider == "openrouter" and not usage.fallback
-    assert usage.tokens_in == 900 and abs(usage.cost_inr - 0.0002 * 85) < 1e-9
+    assert usage.tokens_in == 900 and abs(usage.cost_inr - 0.0002 * Settings().usd_to_inr) < 1e-9
     assert sent["response_format"]["type"] == "json_schema" and sent["model"]
 
 
@@ -121,3 +121,29 @@ def test_llm_unclear_does_not_override_rules_off_topic() -> None:
     e, usage = RulesFirstProvider(RecordingLLM(intent="unclear")).extract(_ctx("Where is my parcel right now?"))
     assert e.intent == "off_topic"
     assert usage.provider == "fake" and usage.cost_inr == 0.01  # the call still counts toward cost
+
+
+def _no_env_settings(**kw: object) -> Settings:
+    """Settings that ignore a developer's backend/.env (it may set prices that would change the result)."""
+    return Settings(_env_file=None, **kw)  # type: ignore[call-arg, arg-type]
+
+
+def test_claude_price_follows_the_model() -> None:
+    """Changing LLM_MODEL alone must not leave another model's price in place (a 40x error for Haiku vs Opus)."""
+    from app.llm import anthropic_prices
+
+    assert anthropic_prices(_no_env_settings(llm_model="claude-haiku-5-5")) == (0.10, 0.50)
+    assert anthropic_prices(_no_env_settings(llm_model="claude-sonnet-5-5")) == (2.0, 10.0)
+    assert anthropic_prices(_no_env_settings(llm_model="claude-opus-5-5")) == (4.0, 20.0)
+    # An explicit price (a negotiated rate, a new model) wins over the table.
+    assert anthropic_prices(_no_env_settings(llm_model="claude-haiku-5-5", llm_usd_per_mtok_in=0.08,
+                                     llm_usd_per_mtok_out=0.40)) == (0.08, 0.40)
+
+
+def test_unknown_claude_model_without_a_price_is_refused() -> None:
+    import pytest
+
+    from app.llm import anthropic_prices
+
+    with pytest.raises(ValueError, match="LLM_USD_PER_MTOK"):
+        anthropic_prices(_no_env_settings(llm_model="claude-new-model-9"))

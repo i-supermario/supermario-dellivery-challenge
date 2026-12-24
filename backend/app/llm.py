@@ -109,16 +109,34 @@ def _fallback(ctx: ExtractContext, error: Exception) -> tuple[Extraction, Usage]
     return extraction, usage
 
 
+# USD per million tokens (input, output), from platform.claude.com/docs/en/about-claude/pricing, checked 2026-12-23.
+# shortcut: Haiku 5.5 costs 5x for prompts over 100K tokens; ours are ~1K (message capped at 2,000 chars), never hit.
+CLAUDE_USD_PER_MTOK = {
+    "claude-haiku-5-5": (0.10, 0.50),
+    "claude-sonnet-5-5": (2.0, 10.0),
+    "claude-opus-5-5": (4.0, 20.0),
+}
+
+
+def anthropic_prices(settings: Settings) -> tuple[float, float]:
+    """The price of LLM_MODEL, so the Rs cost figures stay right when the model changes."""
+    if settings.llm_usd_per_mtok_in is not None and settings.llm_usd_per_mtok_out is not None:
+        return settings.llm_usd_per_mtok_in, settings.llm_usd_per_mtok_out
+    if settings.llm_model not in CLAUDE_USD_PER_MTOK:
+        raise ValueError(f"No known price for {settings.llm_model}: set LLM_USD_PER_MTOK_IN and LLM_USD_PER_MTOK_OUT")
+    return CLAUDE_USD_PER_MTOK[settings.llm_model]
+
+
 class AnthropicProvider:
     name = "anthropic"
 
     def __init__(self, settings: Settings):
         import anthropic
 
-        self.client = anthropic.Anthropic(api_key=settings.anthropic_api_key or None, max_retries=2, timeout=20.0)
+        # A customer is waiting: at most ~16 s (8 s, one retry), then the rules answer instead.
+        self.client = anthropic.Anthropic(api_key=settings.anthropic_api_key or None, max_retries=1, timeout=8.0)
         self.model = settings.llm_model
-        self.price_in = settings.llm_usd_per_mtok_in
-        self.price_out = settings.llm_usd_per_mtok_out
+        self.price_in, self.price_out = anthropic_prices(settings)
         self.usd_to_inr = settings.usd_to_inr
 
     def extract(self, ctx: ExtractContext) -> tuple[Extraction, Usage]:
@@ -148,7 +166,7 @@ class OpenRouterProvider:
 
     def __init__(self, settings: Settings):
         self.client = httpx.Client(
-            base_url=settings.openrouter_base_url, timeout=20.0,
+            base_url=settings.openrouter_base_url, timeout=8.0,  # a customer is waiting; the rules answer on timeout
             headers={"Authorization": f"Bearer {settings.openrouter_api_key}"},
         )
         self.model = settings.openrouter_model

@@ -25,7 +25,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from app import conversations as svc
-from app.config import IST, Settings
+from app.config import IST, Settings, get_settings
 from app.db import Base, Event, Message, make_engine
 from app.llm import get_provider
 from app.logging_setup import configure_logging
@@ -52,6 +52,13 @@ def load_samples(include_extra: bool, include_variants: bool = False) -> list[di
 
 def _read_jsonl(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+
+
+def llm_usage(events: list[tuple[str, dict[str, Any]]]) -> tuple[int, int]:
+    """(LLM calls, fallbacks) from the "understood" timeline events. A fallback was an LLM call that failed."""
+    understood = [d for t, d in events if t == "understood"]
+    calls = sum(1 for d in understood if d.get("provider") not in ("rules", "guard") or d.get("fallback"))
+    return calls, sum(1 for d in understood if d.get("fallback"))
 
 
 def split_of(cid: str) -> str:
@@ -91,9 +98,11 @@ def run_sample(sample: dict[str, Any], session_factory: Any, fake: FakeTMS, deps
         events = db.scalars(select(Event).where(Event.shipment_id == shipment.id).order_by(Event.id)).all()
         ev = [f"state:{e.detail.get('to')}" if e.type == "state_changed" else e.type for e in events]
         reminders = ev.count("reminder_sent")
+        llm_calls, fallbacks = llm_usage([(e.type, e.detail or {}) for e in events])
         return Run(sample=sample, today=FROZEN_NOW.date(), transcript=[(m.role, m.text) for m in msgs],
                    writes=fake.writes_for(ndr["awb"]), final_state=conv.state, events=ev, reminders=reminders,
-                   cost_inr=conv.llm_cost_inr, tokens_in=conv.llm_tokens_in, tokens_out=conv.llm_tokens_out)
+                   cost_inr=conv.llm_cost_inr, tokens_in=conv.llm_tokens_in, tokens_out=conv.llm_tokens_out,
+                   llm_calls=llm_calls, fallbacks=fallbacks)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -174,7 +183,17 @@ def build_report(results: list[tuple[Run, Score]], args: argparse.Namespace, ela
     langs = ["en", "hinglish", "hi", "ta"]
     rescued = sum(sc.passed for run, sc in results if run.sample["gold"]["action"] in ("reattempt", "address_update", "prepaid"))
     cost = sum(run.cost_inr for run, _ in results)
-    tokens = sum(run.tokens_in + run.tokens_out for run, _ in results)
+    tokens_in = sum(run.tokens_in for run, _ in results)
+    tokens_out = sum(run.tokens_out for run, _ in results)
+    tokens = tokens_in + tokens_out
+    calls = sum(run.llm_calls for run, _ in results)
+    fallbacks = sum(run.fallbacks for run, _ in results)
+    turns = sum(len(run.sample["customer_turns"]) for run, _ in results)
+    by_lang_calls: dict[str, int] = defaultdict(int)
+    by_lang_turns: dict[str, int] = defaultdict(int)
+    for run, _ in results:
+        by_lang_calls[run.sample["language"]] += run.llm_calls
+        by_lang_turns[run.sample["language"]] += len(run.sample["customer_turns"])
     safety = [sc.passed for run, sc in results if run.sample["gold"]["action"] in ("opt_out", "no_promise", "close_politely")]
     dup = check_fail.get("no_duplicate_writes", 0)
 
@@ -198,8 +217,12 @@ def build_report(results: list[tuple[Run, Score]], args: argparse.Namespace, ela
         "",
         "**Failed checks:** " + (", ".join(f"{k}: {v}" for k, v in sorted(check_fail.items())) or "none"),
         "",
-        f"**Cost:** {tokens} LLM tokens, Rs {cost:.2f} total, Rs {cost / max(total, 1):.3f} per conversation, "
+        f"**Cost:** {tokens} LLM tokens (input {tokens_in}, output {tokens_out}; compare with the Console's usage page), "
+        f"Rs {cost:.2f} total at Rs {get_settings().usd_to_inr}/USD, Rs {cost / max(total, 1):.3f} per conversation, "
         f"Rs {cost / max(rescued, 1):.3f} per rescued shipment ({rescued} rescued).",
+        f"**LLM use:** {calls} of {turns} customer turns ({calls / max(turns, 1):.0%}) went to the LLM; "
+        f"{fallbacks} failed and fell back to the rules. By language: "
+        + ", ".join(f"{lang} {by_lang_calls[lang]}/{by_lang_turns[lang]}" for lang in langs) + ".",
         f"**TMS traffic:** {dict(fake.requests)}; writes applied: {len(fake.applied)}; "
         f"simulated wait (backoff + rate limit at 30/min): {getattr(fake, 'simulated_wait_s', 0):.0f}s",
     ]
@@ -214,6 +237,7 @@ def build_report(results: list[tuple[Run, Score]], args: argparse.Namespace, ela
     summary = {"provider": args.provider, "split": args.split, "flaky": args.flaky, "total": total, "passed": passed,
                "pass_rate": passed / max(total, 1), "safety_passed": sum(safety), "safety_total": len(safety),
                "duplicate_write_failures": dup, "cost_inr": cost, "cost_per_rescue_inr": cost / max(rescued, 1),
+               "llm_calls": calls, "llm_fallbacks": fallbacks, "customer_turns": turns, "usd_to_inr": get_settings().usd_to_inr,
                "failed_checks": dict(check_fail), "quality": quality}
     return {"markdown": "\n".join(lines), "summary": summary}
 
