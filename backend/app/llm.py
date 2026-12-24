@@ -64,13 +64,17 @@ Intents:
 - reschedule: wants delivery on some day/time (includes "yes I want it" with or without a day).
 - address_change: gives or corrects an address, landmark or pincode (a bare pincode like "Sorry, 411021 hai" counts).
 - pay_online: wants to pay online / UPI / payment link instead of cash.
-- refuse: did not order it, does not want it, asks to cancel or return.
+- refuse: clearly does not want the parcel: did not order it, does not need it, asks to cancel or send it back. \
+Asking about the return or refund policy is not a refusal (off_topic). If they first say they did not order it but \
+then ask for a delivery day, it is reschedule.
 - confirm_yes / confirm_no: answers yes or no to the agent's confirmation question.
 - discount_request: asks for a discount, refund, cashback, free delivery or any money benefit.
 - abuse: insults or angry abuse.
 - opt_out: asks to stop receiving messages (e.g. "STOP", "stop bhejna band karo"). Not "stop wasting my time".
-- off_topic: unrelated question or chat (cricket score, phone recommendation).
-- unclear: none of the above.
+- off_topic: any question or remark we cannot act on, including delivery questions: where the parcel is, the \
+courier's phone number, the return or refund policy, who we are, how we got their number, complaints with no \
+request (and unrelated chat like a cricket score).
+- unclear: you cannot tell what they mean at all (e.g. "hmm", "?", gibberish). Prefer off_topic for a clear question.
 
 Fields:
 - day_offset: days from today. today=0, tomorrow/kal/कल/நாளை=1, day after tomorrow/parso/परसों/நாளை மறுநாள்=2. \
@@ -175,6 +179,7 @@ class OpenRouterProvider:
 
 ADDRESS_PARTS = ("line1", "landmark", "pincode")
 LONG_MESSAGE_WORDS = 12  # longer messages mix things ("why didn't he come today, I was home"): let the LLM read them
+SHORT_MESSAGE_WORDS = 3  # "Tuesday please": nothing more to read, the agent just asks for the missing half
 
 
 class RulesFirstProvider:
@@ -192,8 +197,13 @@ class RulesFirstProvider:
         rules, usage = RulesProvider().extract(ctx)
         if ctx.awaiting in ADDRESS_PARTS or rules.intent == "address_change" or looks_like_address(ctx.text):
             return rules, usage  # legal: no addresses in third-party AI logs
-        if rules.intent in ("unclear", "off_topic") or len(ctx.text.split()) > LONG_MESSAGE_WORDS:
-            return self.llm.extract(ctx)
+        words = len(ctx.text.split())
+        half_read = rules.intent == "reschedule" and (rules.day_offset is None) != (rules.slot is None)
+        if rules.intent in ("unclear", "off_topic") or words > LONG_MESSAGE_WORDS or (half_read and words > SHORT_MESSAGE_WORDS):
+            llm, llm_usage = self.llm.extract(ctx)
+            if rules.intent == "off_topic" and llm.intent == "unclear":
+                return rules, llm_usage  # the rules' redirect beats "did not understand"
+            return llm, llm_usage
         return rules, usage
 
 

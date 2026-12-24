@@ -45,15 +45,16 @@ class RecordingLLM:
 
     name = "fake"
 
-    def __init__(self) -> None:
+    def __init__(self, intent: str = "refuse") -> None:
         self.seen: list[str] = []
+        self.intent = intent
 
     def extract(self, ctx: ExtractContext):  # type: ignore[no-untyped-def]
         from app.llm import Usage
         from app.nlu import Extraction
 
         self.seen.append(ctx.text)
-        return Extraction(intent="refuse"), Usage(provider="fake")
+        return Extraction(intent=self.intent), Usage(provider="fake", cost_inr=0.01)  # type: ignore[arg-type]
 
 
 def _ctx(text: str, awaiting: str | None = None) -> ExtractContext:
@@ -100,3 +101,23 @@ def test_get_provider_wraps_every_real_llm_in_rules_first() -> None:
 
     assert isinstance(get_provider(Settings(llm_provider="openrouter", openrouter_api_key="k")), RulesFirstProvider)
     assert isinstance(get_provider(Settings(llm_provider="rules")), RulesProvider)
+
+
+def test_half_read_reschedule_with_more_words_goes_to_the_llm() -> None:
+    from app.llm import RulesFirstProvider
+
+    llm = RecordingLLM()
+    p = RulesFirstProvider(llm)
+    p.extract(_ctx("Not today, I'm at work. Tomorrow after 5 is fine."))  # rules get the day, miss "after 5"
+    assert len(llm.seen) == 1
+    for short in ("Tuesday please", "kal", "evening"):  # nothing more to read: the agent just asks for the rest
+        p.extract(_ctx(short))
+    assert len(llm.seen) == 1
+
+
+def test_llm_unclear_does_not_override_rules_off_topic() -> None:
+    from app.llm import RulesFirstProvider
+
+    e, usage = RulesFirstProvider(RecordingLLM(intent="unclear")).extract(_ctx("Where is my parcel right now?"))
+    assert e.intent == "off_topic"
+    assert usage.provider == "fake" and usage.cost_inr == 0.01  # the call still counts toward cost
