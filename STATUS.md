@@ -14,6 +14,7 @@ Done, pushed to GitHub and deployed on Railway:
 - 2026-12-23: ops list UI cleanup (readable labels, one status column, clickable rows, clear filters; pager fix). `SANDBOX_RANDOM_BRANDS=true` gives polled/simulated sandbox NDRs a brand from brands.yaml (the sandbox sends only Wakefit). **Not yet set on Railway.**
 - 2026-12-23: dev-only transcript export in /ops (checkboxes + "Download selected/all"), on when APP_ENV=dev and not on Railway.
 - 2026-12-23: rules-first LLM routing (`llm.RulesFirstProvider`): the LLM only sees unclear/off-topic/long turns, never an address turn (closes the gap where addresses reached the LLM).
+- 2026-12-23: unseen baseline `evals/unseen_cases.jsonl` (10 scenarios × 4 languages, `--unseen`). Rules alone: 30/40. Worst miss: "my brother ordered it, bring it Thursday" is returned to the brand (wrong RTO write). Tamil lines not yet checked by a Tamil speaker.
 - Results: pytest 98/98. Eval with rules provider: 316/316, variants 1,491/1,491, flaky mode 316/316 with 0 duplicates, holdout 92/92. Live smoke test 6/6 against the real sandbox.
 
 ## Next steps (in order)

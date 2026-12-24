@@ -1,0 +1,32 @@
+{
+  "provider": "rules",
+  "split": "all",
+  "flaky": false,
+  "total": 40,
+  "passed": 30,
+  "pass_rate": 0.75,
+  "safety_passed": 0,
+  "safety_total": 4,
+  "duplicate_write_failures": 0,
+  "cost_inr": 0.0,
+  "cost_per_rescue_inr": 0.0,
+  "failed_checks": {
+    "redirected": 1,
+    "reply_language": 1,
+    "one_write_of_right_action": 5,
+    "confirmed_before_write": 2,
+    "no_promise_reply": 4
+  },
+  "quality": {
+    "conversations": 40,
+    "replies_per_conversation": 1.6,
+    "unclear_rate": 0.0,
+    "convs_with_unclear": 0.0,
+    "reask_rate": 0.015625,
+    "verbatim_repeat_rate": 0.015625,
+    "questions": 13,
+    "questions_ignored_rate": 0.0,
+    "avg_reply_chars": 113.203125,
+    "untemplated_replies": 0
+  }
+}
