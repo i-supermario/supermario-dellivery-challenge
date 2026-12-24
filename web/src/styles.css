@@ -131,12 +131,13 @@ button.secondary:hover:not(:disabled) { border-color: var(--accent); color: var(
 table.list { border-collapse: separate; border-spacing: 0; }
 table.list td { vertical-align: middle; }
 table.list tbody tr:last-child td { border-bottom: none; }
-table.list th { position: sticky; top: 49px; z-index: 1; text-transform: uppercase; letter-spacing: .04em; font-size: 11px; }
+table.list th { text-transform: uppercase; letter-spacing: .04em; font-size: 11px; }
 table.list tr.row-link { cursor: pointer; }
 table.list tr.row-link:hover { background: #f7f9fc; }
 table.list tr.attention { box-shadow: inset 3px 0 0 var(--warn); }
 table.list tr.attention:hover { background: #fff1d6; }
-td.status { display: flex; flex-wrap: wrap; gap: 4px; }
+td.status { white-space: nowrap; }
+td.status .badge + .badge { margin-left: 4px; }
 td.empty { padding: 32px; }
 .awb { font-family: ui-monospace, Menlo, monospace; font-weight: 600; }
 .right { text-align: right !important; }
