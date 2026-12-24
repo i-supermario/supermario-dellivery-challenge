@@ -22,7 +22,6 @@ from app.llm import ExtractContext, LLMProvider
 from app.nlu import (
     Extraction,
     detect_language,
-    detect_script_language,
     is_abuse,
     is_discount_request,
     is_opt_out,
@@ -200,12 +199,8 @@ def _guard_extraction(text: str, lang: str) -> Extraction | None:
 
 
 def _update_language(conv: Conversation, text: str, llm_language: str | None = None) -> None:
-    # An address or "ok" (no language signal) keeps the current language. Script (Devanagari, Tamil) is certain.
-    # Otherwise, if an LLM read a real sentence, trust it over the keyword lists ("Delivery boy ka number de do").
-    lang = detect_language(text, conv.language)
-    if llm_language and not detect_script_language(text) and len(text.split()) >= 3:
-        lang = "hinglish" if llm_language == "hi" else llm_language  # Roman-script Hindi is Hinglish
-    conv.language = lang
+    # An address or "ok" (no language signal) keeps the current language; see detect_language for the LLM's part.
+    conv.language = detect_language(text, conv.language, llm_language)
 
 
 def handle_customer_message(db: Session, conv_id: str, text: str, now: datetime, deps: Deps) -> list[str]:

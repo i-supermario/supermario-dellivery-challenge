@@ -232,3 +232,13 @@ def test_llm_language_never_overrides_the_script(db, fake_tms, deps):
     assert conv.language == "hi"
     _update_language(conv, "ok", llm_language="en")
     assert conv.language == "hi"
+
+
+def test_llm_language_does_not_override_clear_english(db, fake_tms, deps):
+    """Two or more common English words mean English, even if the LLM guesses Hinglish."""
+    from app.conversations import _update_language
+    from app.db import Conversation
+
+    conv = Conversation(language="en")
+    _update_language(conv, "was busy at work, will be home tmrw", llm_language="hinglish")
+    assert conv.language == "en"

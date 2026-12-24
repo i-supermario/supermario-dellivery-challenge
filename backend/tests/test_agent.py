@@ -11,6 +11,7 @@ from app.nlu import (
     contains_promise,
     detect_language,
     extract_address,
+    extract_day_offset,
     extract_rules,
     is_abuse,
     is_discount_request,
@@ -217,3 +218,47 @@ def test_pii_masking():
     out = mask(text, ["Ravi Kumar"])
     assert "9876543210" not in out and "98765 43210" not in out and "ravi@x.com" not in out and "Ravi" not in out
     assert "560038" in mask("pincode 560038")  # pincodes are kept: extraction needs them
+
+
+@pytest.mark.parametrize("text", [
+    "Please don't message me again",
+    "never text me again",
+    "ab message mat kijiye",
+    "bhai msg mat karna ab",
+    "मुझे मैसेज मत करना",
+    "आगे से संदेश मत भेजिएगा",
+    "இனிமே மெசேஜ் அனுப்பாதீங்க",
+])
+def test_opt_out_verb_forms_in_four_languages(text):
+    assert is_opt_out(text)
+
+
+@pytest.mark.parametrize("text", ["dobara bhej do kal", "message kiya tha, kal phir se aana", "please send it again tomorrow"])
+def test_come_again_is_not_opt_out(text):
+    assert not is_opt_out(text)
+
+
+@pytest.mark.parametrize("text,offset", [
+    ("I'm away until Tuesday, come after that", 2),          # Monday today: Tuesday + 1 = Wednesday
+    ("Tuesday tak bahar hoon, uske baad aana", 2),
+    ("मंगलवार तक बाहर हूँ, उसके बाद आइए", 2),
+    ("செவ்வாய் வரை ஊரில் இல்லை, அதுக்கு பிறகு வாங்க", 2),
+    ("kal tak bhej do", 1),                                   # "by tomorrow": no "after", no shift
+])
+def test_till_x_then_after_means_the_day_after_x(text, offset):
+    assert extract_day_offset(text, MONDAY) == offset
+
+
+def test_same_question_with_nothing_new_counts_as_unclear_then_hands_off():
+    """'Haan' to 'which day?' adds nothing: the agent must not repeat the same question forever."""
+    pending = {"action": "reattempt", "awaiting": "date"}
+    e = Extraction(intent="reschedule")
+    first = agent.decide("COLLECTING", pending, 0, e, "haan", ctx())
+    assert first.unclear_count == 1 and first.replies[0].key == "unclear"
+    second = agent.decide("COLLECTING", first.pending, first.unclear_count, e, "haan", ctx())
+    assert second.state == "HANDOFF"
+
+
+@pytest.mark.parametrize("text", ["mera order", "iske badle cashback", "usko cancel"])
+def test_common_hinglish_words_are_detected(text):
+    assert detect_language(text, "en") == "hinglish"

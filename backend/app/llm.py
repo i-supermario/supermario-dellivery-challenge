@@ -78,7 +78,8 @@ request (and unrelated chat like a cricket score).
 
 Fields:
 - day_offset: days from today. today=0, tomorrow/kal/कल/நாளை=1, day after tomorrow/parso/परसों/நாளை மறுநாள்=2. \
-"In 2 days"/"2 din baad"=2. For a weekday name or a date ("24th", "25 Dec"), count from today's date given \
+"In 2 days"/"2 din baad"=2. "Away till X, come after that" / "X tak bahar hoon, uske baad" means the day after X. \
+For a weekday name or a date ("24th", "25 Dec"), count from today's date given \
 below. Leave null if no day is mentioned.
 - slot: morning (subah/सुबह/காலை, before 12:00), afternoon (dopahar/दोपहर/மதியம், 12:00-16:00), evening \
 (shaam/शाम/மாலை, from 16:00). A clock time maps by hour; "5 baje" without am/pm means 5 pm.

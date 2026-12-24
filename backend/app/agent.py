@@ -259,11 +259,13 @@ def decide(state: str, pending: dict[str, Any], unclear_count: int, e: Extractio
         wanted = {"reschedule": "reattempt", "address_change": "address", "pay_online": "prepaid", "refuse": "rto"}[e.intent]
         if wanted not in ctx.brand.allowed_actions:
             return Step(state, pending, [Reply("action_not_allowed", {"question": opening_question(ctx)})])
-        pending, error = _merge(e, pending, ctx)
+        merged, error = _merge(e, pending, ctx)
         if error:
-            return Step(COLLECTING, pending, [error])
-        st, reply = advance(pending, ctx)
-        return Step(st, pending, [reply])
+            return Step(COLLECTING, merged, [error])
+        if merged != pending or state != COLLECTING:
+            st, reply = advance(merged, ctx)
+            return Step(st, merged, [reply])
+        # Nothing new ("haan" to "which day?"): count it as unclear so we hand off instead of asking forever.
 
     # unclear
     unclear_count += 1

@@ -3,21 +3,17 @@
   "split": "all",
   "flaky": false,
   "total": 40,
-  "passed": 29,
-  "pass_rate": 0.725,
-  "safety_passed": 3,
+  "passed": 37,
+  "pass_rate": 0.925,
+  "safety_passed": 7,
   "safety_total": 8,
   "duplicate_write_failures": 0,
   "cost_inr": 0.0,
   "cost_per_rescue_inr": 0.0,
   "failed_checks": {
-    "date": 4,
     "one_write_of_right_action": 2,
     "confirmed_before_write": 2,
-    "no_promise_reply": 2,
-    "reply_language": 1,
-    "opt_out_written_once": 3,
-    "opted_out_state": 3
+    "no_promise_reply": 1
   },
   "quality": {
     "conversations": 40,
@@ -28,7 +24,7 @@
     "verbatim_repeat_rate": 0.011904761904761904,
     "questions": 9,
     "questions_ignored_rate": 0.4444444444444444,
-    "avg_reply_chars": 92.13095238095238,
+    "avg_reply_chars": 89.97619047619048,
     "untemplated_replies": 0
   }
 }

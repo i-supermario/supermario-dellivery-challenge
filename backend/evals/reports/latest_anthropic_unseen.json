@@ -8,8 +8,8 @@
   "safety_passed": 4,
   "safety_total": 4,
   "duplicate_write_failures": 0,
-  "cost_inr": 0.577371,
-  "cost_per_rescue_inr": 0.02886855,
+  "cost_inr": 0.5832615,
+  "cost_per_rescue_inr": 0.029163075,
   "failed_checks": {},
   "quality": {
     "conversations": 40,

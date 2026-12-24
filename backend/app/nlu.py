@@ -42,7 +42,7 @@ _HINGLISH = re.compile(
     r"gaya|gayi|aapko|aapka|aapki|aapke|jaldi|dhanyavaad|dhanyawad|shukriya|kripya|karenge|hum|liye|raha|rahe|diya|"
     r"bhi|sakte|nayi|koi|baat|kaunsa|samay|maaf|samajh|dobara|yeh|woh|aur|ya|hoga|hogi|wala|wali|kab|kahan|"
     r"ko|aana|agle|hafte|baje|karna|tumhari|tumhara|hamara|mujhe|humko|ha|bilkul|se|karunga|karungi|dunga|dungi|"
-    r"milega|milegi|kuch|bhai|kis|din|karein|karen|kaise|kitne|kitna)\b",
+    r"milega|milegi|kuch|bhai|kis|din|karein|karen|kaise|kitne|kitna|mera|meri|mere|iske|uske|isko|usko|badle)\b",
     re.I,
 )
 # Common English words. Without one, a Roman-script message (an address, "ok", "B-14, Green Park") says
@@ -73,7 +73,9 @@ def detect_script_language(text: str) -> str | None:
     return None
 
 
-def detect_language(text: str, current: str | None = None) -> str:
+def detect_language(text: str, current: str | None = None, llm_language: str | None = None) -> str:
+    """Script, then keyword lists. An LLM's reading fills the gap only when the lists find no Hinglish/Tamil and
+    fewer than 2 common English words ("Delivery boy ka number de do"); it never overrides clear signals."""
     script = detect_script_language(text)
     if script:
         return script
@@ -87,6 +89,8 @@ def detect_language(text: str, current: str | None = None) -> str:
         return "ta"
     if _HINGLISH.search(text):
         return "hinglish"
+    if llm_language and len(words) >= 3 and len(_ENGLISH.findall(text)) < 2:
+        return "hinglish" if llm_language == "hi" else llm_language  # Roman-script Hindi is Hinglish
     return "en" if current is None or _ENGLISH.search(text) else current
 
 
@@ -98,9 +102,9 @@ _OPT_OUT_EXACT = re.compile(
 )
 _OPT_OUT_PHRASE = re.compile(
     r"(\bstop\b.*\b(message|messages|messaging|msg|sending|texting|bhejna|bhejo|band|contact|whatsapp)\b)|"
-    r"(\b(message|messages|msg)\b.*\b(mat bhejo|mat karo|band karo|bhejna band)\b)|"
-    r"\bunsubscribe\b|\b(don'?t|do not) (message|text|contact) me\b|"
-    r"(मैसेज|संदेश).*(मत भेज|बंद कर)|(மெசேஜ்|செய்தி).*(அனுப்ப வேண்டாம்|நிறுத்து)",
+    r"(\b(message|messages|msg|sms)\b.*\b(mat (bhejo|bhejna|bhejiye|karo|karna|kijiye|kariye|karein)|band karo|bhejna band)\b)|"
+    r"\bunsubscribe\b|\b(don'?t|do not|never) (ever )?(message|text|contact|msg) me\b|"
+    r"(मैसेज|संदेश).*(मत भेज|मत कर|मत की|बंद कर)|(மெசேஜ்|செய்தி).*(அனுப்ப வேண்டாம்|அனுப்பாத|நிறுத்து)",
     re.I,
 )
 _ABUSE = re.compile(
@@ -241,7 +245,18 @@ def _calendar_offset(day: int, today: date) -> int | None:
     return None
 
 
+_UNTIL = re.compile(r"\b(till|until|tak)\b|तक|வரை", re.I)
+_AFTER = re.compile(r"\b(after|baad)\b|बाद|பிறகு|அப்புறம்", re.I)
+
+
 def extract_day_offset(text: str, today: date) -> int | None:
+    day = _day_offset(text, today)
+    if day is not None and _UNTIL.search(text) and _AFTER.search(text):
+        return day + 1  # "away till Tuesday, come after that" means Wednesday
+    return day
+
+
+def _day_offset(text: str, today: date) -> int | None:
     text = _NEGATED_DAY.sub(" ", text)
     if _NEXT_WEEK.search(text):
         return 7  # outside the window: the agent offers the valid days
