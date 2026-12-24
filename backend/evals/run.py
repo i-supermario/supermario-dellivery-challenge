@@ -104,9 +104,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--only", help="comma-separated conversation ids")
     ap.add_argument("--extra", action="store_true", help="include evals/extra_cases.jsonl")
     ap.add_argument("--variants", action="store_true", help="include generated variants (evals/variants.py)")
-    ap.add_argument("--unseen", action="store_true",
-                    help="run only evals/unseen_cases.jsonl: unexpected questions and phrasings. A baseline, not a "
-                         "gate: never tune the rules on it, or it stops measuring how the agent handles the unseen")
+    ap.add_argument("--unseen", nargs="?", const="1", default=None, metavar="BATCH",
+                    help="run only an unseen batch: 1 = evals/unseen_cases.jsonl (fixes were tuned on it), "
+                         "2 = evals/unseen_cases_2.jsonl (fresh). A baseline, not a gate: never tune on the newest batch")
     ap.add_argument("--min-pass", type=float, default=0.0, help="exit 1 if the pass rate is below this")
     ap.add_argument("-v", "--verbose", action="store_true", help="print transcripts of failures")
     ap.add_argument("--no-report", action="store_true")
@@ -124,8 +124,8 @@ def main(argv: list[str] | None = None) -> int:
                     sleep=clock.sleep, clock=clock)
     deps = svc.Deps(tms=tms, llm=get_provider(settings), settings=settings)
 
-    samples = (_read_jsonl(HERE / "unseen_cases.jsonl") if args.unseen
-               else load_samples(args.extra, args.variants))
+    unseen_file = HERE / ("unseen_cases.jsonl" if args.unseen == "1" else f"unseen_cases_{args.unseen}.jsonl")
+    samples = _read_jsonl(unseen_file) if args.unseen else load_samples(args.extra, args.variants)
     if args.only:
         wanted = set(args.only.split(","))
         samples = [s for s in samples if s["conversation_id"] in wanted]
@@ -153,7 +153,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.no_report and not args.only:
         out = HERE / "reports"
         out.mkdir(exist_ok=True)
-        name = f"latest_{args.provider}{'_flaky' if args.flaky else ''}{'_unseen' if args.unseen else ''}"
+        name = f"latest_{args.provider}{'_flaky' if args.flaky else ''}{'' if not args.unseen else '_unseen' if args.unseen == '1' else f'_unseen{args.unseen}'}"
         (out / f"{name}.md").write_text(report["markdown"])
         (out / f"{name}.json").write_text(json.dumps(report["summary"], indent=2))
     rate = report["summary"]["pass_rate"]

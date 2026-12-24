@@ -29,7 +29,8 @@ uv run pytest -q                                   # 102 tests, includes eval ga
 uv run ruff check . && uv run mypy app evals
 uv run python -m evals.run --extra --flaky -v      # eval harness; reports -> evals/reports/
 uv run python -m evals.run --extra --variants -v   # + 1,475 generated variants of the samples
-uv run python -m evals.run --unseen -v             # 40 unexpected questions/phrasings (baseline, never tune rules on it)
+uv run python -m evals.run --unseen -v             # batch 1: 40 unexpected questions (fixes were tuned on it)
+uv run python -m evals.run --unseen 2 -v           # batch 2: 40 fresh cases, the honest number (never tune on it)
 EVAL_HOOKS_ENABLED=true OPT_OUT_SCOPE=shipment DATABASE_URL=sqlite:///$TMPDIR/smoke.db \
   uv run python scripts/smoke.py --base-url inprocess   # live: real TMS sandbox, 6 scenarios
 cd ../web && npm run build                         # FastAPI serves web/dist
