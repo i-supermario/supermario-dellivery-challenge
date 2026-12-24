@@ -71,7 +71,7 @@ def create_app() -> FastAPI:
     @app.get("/api/config", tags=["health"])
     def public_config() -> dict[str, object]:
         return {"eval_hooks_enabled": s.eval_hooks_enabled, "llm_provider": s.llm_provider,
-                "simulate_enabled": bool(s.tms_api_key), "ops_contact": s.ops_contact}
+                "simulate_enabled": bool(s.tms_api_key), "ops_contact": s.ops_contact, "dev_tools": s.dev_tools}
 
     if s.eval_hooks_enabled:
         app.include_router(routes_eval.router)

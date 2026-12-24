@@ -3,6 +3,7 @@
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -116,6 +117,27 @@ def _get_conv(db: Session, conversation_id: str) -> Conversation:
     if conv is None:
         raise HTTPException(404, "conversation not found")
     return conv
+
+
+@router.get("/transcripts")
+def export_transcripts(ids: str = "", db: Session = Depends(get_db), deps: Deps = Depends(get_deps)) -> JSONResponse:
+    """Dev only: transcripts of the given conversations (comma-separated ids), or of all of them, as a JSON download."""
+    if not deps.settings.dev_tools:
+        raise HTTPException(404, "Not found")
+    stmt = select(Conversation, Shipment).join(Shipment, Conversation.shipment_id == Shipment.id).order_by(
+        Conversation.created_at)
+    wanted = [i for i in ids.split(",") if i]
+    if wanted:
+        stmt = stmt.where(Conversation.id.in_(wanted))
+    rows = db.execute(stmt).all()
+    msgs: dict[str, list[dict[str, Any]]] = {c.id: [] for c, _ in rows}
+    for m in db.scalars(select(Message).where(Message.conversation_id.in_(msgs)).order_by(Message.id)):
+        msgs[m.conversation_id].append({"role": m.role, "text": m.text, "at": _iso(m.created_at)})
+    out = [{"id": c.id, "awb": s.awb, "brand": s.brand, "reason_code": s.reason_code, "language": c.language,
+            "state": c.state, "outcome": c.outcome, "created_at": _iso(c.created_at), "messages": msgs[c.id]}
+           for c, s in rows]
+    name = f"transcripts-{now_ist():%Y%m%d-%H%M}.json"
+    return JSONResponse(out, headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 @router.get("/conversations/{conversation_id}")

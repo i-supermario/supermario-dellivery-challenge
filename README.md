@@ -93,6 +93,7 @@ All settings are environment variables; see [.env.example](.env.example). The im
 | `LLM_PROVIDER` | `rules` | `rules` = offline extractor (no data leaves the server); `anthropic` = Claude structured output (`ANTHROPIC_API_KEY`, `LLM_MODEL`); `openrouter` = open-weights model via OpenRouter (`OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, default `qwen/qwen3-235b-a22b-2507`). Both fall back to `rules` if the call fails. |
 | `OPT_OUT_SCOPE` | `phone` | `shipment` on the sandbox deployment, because every sandbox NDR has the same phone number |
 | `SANDBOX_RANDOM_BRANDS` | `false` | `true` on the sandbox deployment: every sandbox NDR is Wakefit, so polled and simulated NDRs get a brand from `brands.yaml` (stable per AWB). Never on a real TMS |
+| `APP_ENV` | `dev` | `dev` turns on local-only tools in `/ops` (download transcripts of all or selected conversations). Off when `prod`, and always off on Railway (detected from `RAILWAY_ENVIRONMENT_NAME`) |
 | `RUN_WORKER_IN_API` | `false` | `true` for a single-service deploy |
 | `OPS_USERS`, `SESSION_SECRET`, `COOKIE_SECURE` | dev values | console logins and the session cookie. The app refuses to start with the default secret when `COOKIE_SECURE=true`. |
 | `REMINDER_AFTER_MIN`, `HANDOFF_AFTER_MIN` | 30, 60 | one reminder, then hand to ops |

@@ -34,6 +34,8 @@ class Settings(BaseSettings):
 
     # Behaviour
     eval_hooks_enabled: bool = False
+    app_env: str = "dev"  # dev | prod
+    railway_environment_name: str = ""  # set by Railway itself: any Railway deploy counts as prod
     reminder_after_min: float = 30.0
     handoff_after_min: float = 60.0  # after the reminder
     poll_interval_s: int = 300
@@ -55,6 +57,11 @@ class Settings(BaseSettings):
 
     log_level: str = "INFO"
     log_json: bool = True
+
+    @property
+    def dev_tools(self) -> bool:
+        """Local-only tools (transcript export, which hands out raw customer messages). Off in prod."""
+        return self.app_env != "prod" and not self.railway_environment_name
 
 
 @lru_cache

@@ -81,6 +81,25 @@ def test_ops_requires_login(client):
     assert client.post("/api/auth/login", json={"username": "ops", "password": "wrong"}).status_code == 401
 
 
+def test_transcript_export_is_dev_only_and_exports_selected_or_all(client, fake_tms, monkeypatch):
+    a = start(client, fake_tms, awb="AWB1")["conversation_id"]
+    b = start(client, fake_tms, awb="AWB2")["conversation_id"]
+    say(client, a, "Please come tomorrow evening")
+    assert client.post("/api/auth/login", json={"username": "ops", "password": "secret"}).status_code == 200
+
+    r = client.get("/api/ops/transcripts", params={"ids": a})
+    assert r.status_code == 200 and "attachment" in r.headers["content-disposition"]
+    [conv] = r.json()
+    assert conv["awb"] == "AWB1" and [m["role"] for m in conv["messages"]][:2] == ["agent", "customer"]
+    assert {c["id"] for c in client.get("/api/ops/transcripts").json()} == {a, b}
+
+    monkeypatch.setattr(get_settings(), "app_env", "prod")
+    assert client.get("/api/ops/transcripts").status_code == 404
+    monkeypatch.setattr(get_settings(), "app_env", "dev")
+    monkeypatch.setattr(get_settings(), "railway_environment_name", "production")
+    assert client.get("/api/ops/transcripts").status_code == 404
+
+
 def test_ops_console_list_detail_takeover_and_metrics(client, fake_tms):
     body = start(client, fake_tms, reason="COD_NOT_READY", lang="hi")
     cid = body["conversation_id"]

@@ -30,12 +30,16 @@ export default function OpsList() {
   const [params, setParams] = useSearchParams();
   const [filters, setFilters] = useState<Filters | null>(null);
   const [simulateEnabled, setSimulateEnabled] = useState(false);
+  const [devTools, setDevTools] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const page = Number(params.get("page") || 1);
   const query = Object.fromEntries(FILTER_KEYS.map((k) => [k, params.get(k) ?? ""]));
 
   useEffect(() => {
     api<Filters>("/api/ops/filters").then(setFilters).catch(() => {});
-    api<{ simulate_enabled: boolean }>("/api/config").then((c) => setSimulateEnabled(c.simulate_enabled)).catch(() => {});
+    api<{ simulate_enabled: boolean; dev_tools: boolean }>("/api/config")
+      .then((c) => { setSimulateEnabled(c.simulate_enabled); setDevTools(c.dev_tools); })
+      .catch(() => {});
   }, []);
 
   const list = usePoll(
@@ -56,6 +60,16 @@ export default function OpsList() {
   const navigate = useNavigate();
   const m = metrics.data;
   const filtered = FILTER_KEYS.some((k) => query[k]);
+  const pageIds = list.data?.items.map((r) => r.id) ?? [];
+  const allOnPage = pageIds.length > 0 && pageIds.every((id) => selected.has(id));
+
+  function toggle(ids: string[], on: boolean) {
+    const next = new Set(selected);
+    ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
+    setSelected(next);
+  }
+  // The server answers with Content-Disposition: attachment, so the browser downloads instead of navigating.
+  const download = (ids?: string[]) => window.location.assign("/api/ops/transcripts" + qs({ ids: ids?.join(",") ?? "" }));
   const totalPages = list.data ? Math.max(1, Math.ceil(list.data.total / list.data.page_size)) : 1;
 
   return (
@@ -97,11 +111,28 @@ export default function OpsList() {
       <div className="list-head">
         <h2>Conversations</h2>
         {list.data && <span className="muted small">{list.data.total} {filtered ? "matching" : "total"}</span>}
+        {devTools && (
+          <span className="dev-tools">
+            <span className="badge">Dev</span>
+            {selected.size > 0 && (
+              <>
+                <button className="secondary" onClick={() => download([...selected])}>Download selected ({selected.size})</button>
+                <button className="link" onClick={() => setSelected(new Set())}>Clear selection</button>
+              </>
+            )}
+            <button className="secondary" onClick={() => download()}>Download all transcripts</button>
+          </span>
+        )}
       </div>
       {list.error && <p className="error">{list.error}</p>}
       <table className="list">
         <thead>
           <tr>
+            {devTools && (
+              <th className="select">
+                <input type="checkbox" checked={allOnPage} onChange={(e) => toggle(pageIds, e.target.checked)} aria-label="Select all on this page" />
+              </th>
+            )}
             <th>AWB</th><th>Status</th><th>Reason</th><th>Brand</th><th>Language</th><th>Last message</th><th className="right">Activity</th>
           </tr>
         </thead>
@@ -113,6 +144,11 @@ export default function OpsList() {
               onClick={() => navigate(`/ops/c/${r.id}`)}
             >
               {/* the AWB is a real link so keyboard and middle-click still work; the row click is a convenience */}
+              {devTools && (
+                <td className="select" onClick={(e) => e.stopPropagation()}>
+                  <input type="checkbox" checked={selected.has(r.id)} onChange={(e) => toggle([r.id], e.target.checked)} aria-label={`Select ${r.awb}`} />
+                </td>
+              )}
               <td><Link to={`/ops/c/${r.id}`} className="awb" onClick={(e) => e.stopPropagation()}>{r.awb}</Link></td>
               <td className="status">
                 <span className={`badge s-${r.state}`}>{label(r.state)}</span>
@@ -128,10 +164,10 @@ export default function OpsList() {
             </tr>
           ))}
           {list.data && list.data.items.length === 0 && (
-            <tr><td colSpan={7} className="muted center empty">No conversations match these filters.</td></tr>
+            <tr><td colSpan={devTools ? 8 : 7} className="muted center empty">No conversations match these filters.</td></tr>
           )}
           {!list.data && !list.error && (
-            <tr><td colSpan={7} className="muted center empty">Loading…</td></tr>
+            <tr><td colSpan={devTools ? 8 : 7} className="muted center empty">Loading…</td></tr>
           )}
         </tbody>
       </table>

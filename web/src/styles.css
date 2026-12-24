@@ -145,3 +145,5 @@ td.empty { padding: 32px; }
 .badge.outline { background: none; border: 1px solid var(--line); color: var(--muted); }
 .badge.attn { background: var(--warn-bg); color: var(--warn); border: 1px solid #f5c46b; }
 .badge.s-COLLECTING { background: #e0f2fe; color: #0369a1; }
+.dev-tools { margin-left: auto; display: inline-flex; gap: 8px; align-items: center; }
+table.list th.select, table.list td.select { width: 32px; padding-right: 0; }
