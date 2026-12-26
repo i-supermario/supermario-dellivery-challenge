@@ -40,7 +40,6 @@ ul.plain { padding-left: 18px; line-height: 1.8; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
 .narrow { width: 100%; max-width: 420px; }
 
-/* ops layout */
 .topbar { display: flex; align-items: center; gap: 16px; padding: 10px 20px; background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; }
 .topbar nav { display: flex; gap: 4px; }
 .topbar nav a { padding: 6px 10px; border-radius: 6px; color: var(--text); }
@@ -72,7 +71,6 @@ td.preview { max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-
 .badge.s-CONFIRMING { background: #e0e7ff; color: #3730a3; }
 .badge.human { background: #ede9fe; color: #6d28d9; }
 
-/* detail */
 .detail-head { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; flex-wrap: wrap; }
 .banner { display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; }
 .banner.warn { background: var(--warn-bg); border: 1px solid #f5c46b; color: var(--warn); }
@@ -99,7 +97,6 @@ dd { margin: 0; word-break: break-word; }
 .write:last-child { border-bottom: none; }
 .timeline { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; max-height: 40vh; overflow-y: auto; }
 
-/* metrics */
 .grid4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
 .bar-row { display: grid; grid-template-columns: 130px 1fr minmax(40px, auto); gap: 8px; align-items: center; margin: 4px 0; font-size: 12px; }
 .bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -107,7 +104,6 @@ dd { margin: 0; word-break: break-word; }
 .bar span { display: block; height: 100%; background: var(--accent); }
 .bar-value { text-align: right; }
 
-/* customer chat (WhatsApp-like) */
 .phone { max-width: 480px; margin: 0 auto; height: 100vh; display: flex; flex-direction: column; background: #efeae2; }
 .phone-head { display: flex; gap: 10px; align-items: center; padding: 10px 14px; background: #075e54; color: #fff; }
 .avatar { width: 36px; height: 36px; border-radius: 50%; background: #128c7e; display: flex; align-items: center; justify-content: center; font-weight: 700; }
@@ -121,7 +117,6 @@ dd { margin: 0; word-break: break-word; }
 .phone-input input { flex: 1; border-radius: 20px; padding: 10px 14px; }
 .phone-input button { border-radius: 50%; width: 42px; height: 42px; padding: 0; background: #128c7e; border-color: #128c7e; }
 
-/* conversations list cleanup */
 button.secondary { background: #fff; color: var(--text); border-color: var(--line); }
 button.secondary:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .toolbar.card { padding: 10px 12px; }

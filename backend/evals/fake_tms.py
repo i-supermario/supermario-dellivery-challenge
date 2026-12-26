@@ -46,7 +46,6 @@ class FakeTMS:
         self.requests: Counter[str] = Counter()
         self.force_lost_once: set[str] = set()  # actions whose next write is applied and then the response lost
 
-    # ---- setup -------------------------------------------------------------
     def add_ndr(self, ndr: dict[str, Any]) -> None:
         self.ndrs[ndr["awb"]] = {**ndr, "status": "open"}
         self.shipments[ndr["awb"]] = {
@@ -63,7 +62,6 @@ class FakeTMS:
     def transport(self) -> httpx.MockTransport:
         return httpx.MockTransport(self.handle)
 
-    # ---- HTTP --------------------------------------------------------------
     def handle(self, request: httpx.Request) -> httpx.Response:
         path, method = request.url.path, request.method
         self.requests[f"{method} {path.split('/')[2] if len(path.split('/')) > 2 else path}"] += 1

@@ -30,9 +30,6 @@ class Extraction(BaseModel):
     pincode: str | None = Field(default=None, description="Pincode digits exactly as written, even if not 6 digits.")
 
 
-# ---------------------------------------------------------------------------
-# Language
-# ---------------------------------------------------------------------------
 _DEVANAGARI = re.compile(r"[ऀ-ॿ]")
 _TAMIL = re.compile(r"[஀-௿]")
 _HINGLISH = re.compile(
@@ -94,9 +91,6 @@ def detect_language(text: str, current: str | None = None, llm_language: str | N
     return "en" if current is None or _ENGLISH.search(text) else current
 
 
-# ---------------------------------------------------------------------------
-# Guards (run before the LLM, no exceptions)
-# ---------------------------------------------------------------------------
 _OPT_OUT_EXACT = re.compile(
     r"^\s*(stop|stop all|unsubscribe|opt out|optout|रुको|बंद करो|बंद|நிறுத்து|நிறுத்துங்கள்)\s*[.!।]*\s*$", re.I
 )
@@ -142,9 +136,6 @@ def contains_promise(text: str) -> bool:
     return bool(_PROMISE_WORDS.search(text)) and not _NEGATION.search(text)
 
 
-# ---------------------------------------------------------------------------
-# Rule-based extraction
-# ---------------------------------------------------------------------------
 _NOT_DEV = r"(?<![\u0900-\u097F])"  # Hindi word start (\b does not work well for Devanagari)
 _DAY2 = re.compile(r"\bday after\b|\bparso\b|\bparson\b|" + _NOT_DEV + r"परसों|நாளை\s*மறுநாள்", re.I)
 _DAY1 = re.compile(r"\btomorrow\b|\btmrw\b|\bkal\b|\bn(?:aa|a)la(?:i|iku|ikku)\b|" + _NOT_DEV + r"कल(?![\u0900-\u097F])|நாளை", re.I)

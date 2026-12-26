@@ -37,7 +37,7 @@ def test_openrouter_falls_back_to_rules_on_error_or_bad_json() -> None:
                  httpx.Response(200, json={"choices": [{"message": {"content": "not json"}}]})):
         extraction, usage = _provider(httpx.MockTransport(lambda _req, r=resp: r)).extract(CTX)
         assert usage.fallback and usage.provider == "rules"
-        assert extraction.intent == "reschedule" and extraction.day_offset == 1  # the rules extractor understood it
+        assert extraction.intent == "reschedule" and extraction.day_offset == 1
 
 
 class RecordingLLM:

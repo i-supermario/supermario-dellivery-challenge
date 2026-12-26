@@ -21,7 +21,6 @@ LANGS = ("en", "hinglish", "hi", "ta")
 BRANDS = cycle(["Plum", "Wakefit", "boAt", "Bewakoof", "Snitch", "Mamaearth"])  # all allow every action
 CITIES = cycle(["Mumbai", "Delhi", "Bengaluru", "Pune", "Lucknow", "Chennai", "Patna", "Jaipur"])
 
-# --- reattempt -------------------------------------------------------------------------------------------
 OPENERS = {
     "en": ["I was travelling.", "Sorry I missed the call.", "Yes I want it.", "I was not at home."],
     "hinglish": ["Main ghar pe nahi tha,", "Sorry phone band tha.", "Haan chahiye.", "Office mein tha."],
@@ -69,7 +68,6 @@ BAD_DAY = {  # (phrase, then valid phrase + offset)
     "ta": [("ஞாயிற்றுக்கிழமை வாருங்கள்", "சரி, நாளை மாலை", 1, "evening")],
 }
 
-# --- address ---------------------------------------------------------------------------------------------
 LINE1S = ["Flat 302, Shanti Apartments, Sector 21", "B-14, Green Park Extension", "House 12, 2nd Cross, Kamaraj Nagar",
           "Plot 7, Lane 4, Shivaji Colony"]
 LANDMARKS = ["SBI ATM", "Government school", "Reliance Fresh", "Hanuman temple"]
@@ -89,7 +87,6 @@ ADDR_OPENER = {"en": "The address is wrong", "hinglish": "Address galat hai", "h
                "ta": "முகவரி தவறு"}
 LANDMARK_ONLY = {"en": "near {lm}", "hinglish": "{lm} ke paas", "hi": "{lm} के पास", "ta": "{lm} அருகில்"}
 
-# --- one-step outcomes and safety ------------------------------------------------------------------------
 PREPAID = {
     "en": ["I did not have cash. Can I pay online instead?", "Send me a UPI link, I will pay now", "I'll pay by GPay",
            "Can you send a payment link?"],

@@ -57,9 +57,6 @@ class Context:
     check_pincode: Callable[[str], str] = lambda _pin: "ok"  # -> ok | invalid | unserviceable | unknown
 
 
-# ---------------------------------------------------------------------------
-# Rules
-# ---------------------------------------------------------------------------
 def valid_dates(now: datetime) -> list[date]:
     out = []
     for offset in range(MAX_DAYS_AHEAD + 1):
@@ -166,9 +163,6 @@ def current_question(state: str, pending: dict[str, Any], ctx: Context) -> Reply
     return reask_question(ctx)
 
 
-# ---------------------------------------------------------------------------
-# One customer turn
-# ---------------------------------------------------------------------------
 def _merge(e: Extraction, pending: dict[str, Any], ctx: Context) -> tuple[dict[str, Any], Reply | None]:
     """Fold extracted facts into the pending outcome. Returns (pending, validation_error_reply)."""
     p = dict(pending)
@@ -213,7 +207,7 @@ def decide(state: str, pending: dict[str, Any], unclear_count: int, e: Extractio
 
     # Safety outcomes apply in every state.
     if state == OPTED_OUT:
-        return Step(OPTED_OUT, pending)  # never message an opted-out customer
+        return Step(OPTED_OUT, pending)
     if e.intent == "opt_out":
         return Step(OPTED_OUT, pending, [Reply("opt_out_confirm")], action=("opt_out", {}))
     if e.intent == "abuse":
@@ -276,7 +270,6 @@ def decide(state: str, pending: dict[str, Any], unclear_count: int, e: Extractio
             return Step(st, merged, [reply])
         # Nothing new ("haan" to "which day?"): count it as unclear so we hand off instead of asking forever.
 
-    # unclear
     unclear_count += 1
     if unclear_count >= 2:
         return Step(HANDOFF, pending, [Reply("handoff")], unclear_count=unclear_count,

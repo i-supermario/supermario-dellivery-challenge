@@ -34,7 +34,6 @@ def format_date(d: date, lang: str) -> str:
 
 
 T: dict[str, dict[str, str]] = {
-    # ---- greeting (tone from brand config) --------------------------------
     "greet_friendly": {
         "en": "Hi {name}, this is Dellivery, delivering your {brand} order.",
         "hinglish": "Namaste {name}, main Dellivery se, aapke {brand} order ke baare mein.",
@@ -47,7 +46,6 @@ T: dict[str, dict[str, str]] = {
         "hi": "नमस्ते {name} जी, हम Dellivery की ओर से आपके {brand} ऑर्डर के बारे में मैसेज कर रहे हैं।",
         "ta": "வணக்கம் {name}, உங்கள் {brand} ஆர்டர் குறித்து Dellivery-யிலிருந்து தொடர்பு கொள்கிறோம்.",
     },
-    # ---- opening question per failure reason --------------------------------
     "q_CUSTOMER_NOT_REACHABLE": {
         "en": "Our courier could not reach you today. When should we deliver? You can pick today or up to 3 days ahead (not Sunday): morning, afternoon or evening.",
         "hinglish": "Hamara courier aaj aap tak nahi pahunch paaya. Kab deliver karein? Aaj se 3 din tak (Ravivaar nahi): subah, dopahar ya shaam.",
@@ -78,7 +76,6 @@ T: dict[str, dict[str, str]] = {
         "hi": "हमारा कूरियर Rs {amount} का कैश नहीं ले पाया। आप चाहें तो ऑनलाइन पे कर सकते हैं (हम पेमेंट लिंक भेज देंगे), या डिलीवरी का कोई नया दिन चुन सकते हैं।",
         "ta": "எங்கள் கூரியரால் Rs {amount} ரொக்கத் தொகையைப் பெற முடியவில்லை. நீங்கள் ஆன்லைனில் பணம் செலுத்தலாம் (பாதுகாப்பான பேமென்ட் லிங்க் அனுப்புவோம்), அல்லது புதிய டெலிவரி நாளைத் தேர்வு செய்யலாம்.",
     },
-    # ---- the opening question again, short (redirects, unclear replies, reminders) ----
     "reask_CUSTOMER_NOT_REACHABLE": {
         "en": "So, which day and time suit you? Any day from today up to 3 days ahead, except Sunday.",
         "hinglish": "Toh, kaunsa din aur time theek rahega? Aaj se 3 din tak koi bhi din, Ravivaar chhodkar.",
@@ -109,7 +106,6 @@ T: dict[str, dict[str, str]] = {
         "hi": "ऑनलाइन पे करना चाहेंगे (हम पेमेंट लिंक भेज देंगे), या डिलीवरी का नया दिन चुनेंगे?",
         "ta": "ஆன்லைனில் பணம் செலுத்த விரும்புகிறீர்களா (பாதுகாப்பான பேமென்ட் லிங்க் அனுப்புவோம்), அல்லது புதிய டெலிவரி நாளைத் தேர்வு செய்ய விரும்புகிறீர்களா?",
     },
-    # ---- collecting -------------------------------------------------------
     "ask_day": {
         "en": "Which day works for you? We can come on {options}.",
         "hinglish": "Kaunsa din theek rahega? Hum {options} ko aa sakte hain.",
@@ -164,7 +160,6 @@ T: dict[str, dict[str, str]] = {
         "hi": "घर के पास कोई लैंडमार्क है (दुकान, मंदिर, स्कूल)? इससे कूरियर को आपका घर ढूँढने में आसानी होगी।",
         "ta": "உங்கள் வீட்டருகே ஏதேனும் லேண்ட்மார்க் உள்ளதா (கடை, கோயில், பள்ளி)? கூரியர் உங்கள் வீட்டை எளிதாகக் கண்டுபிடிக்க உதவும்.",
     },
-    # ---- confirming -------------------------------------------------------
     "confirm_reattempt": {
         "en": "So that's {date}, {slot}. Shall I book it?",
         "hinglish": "Toh {date}, {slot} deliver karein? Book kar doon?",
@@ -201,7 +196,6 @@ T: dict[str, dict[str, str]] = {
         "hi": "कोई बात नहीं। क्या बदलना है?",
         "ta": "பரவாயில்லை. என்ன மாற்ற வேண்டும் என்று சொல்லுங்கள்.",
     },
-    # ---- done -------------------------------------------------------------
     "done_reattempt": {
         "en": "Done! Your delivery is booked for {date}, {slot}. Thank you!",
         "hinglish": "Ho gaya! Aapki delivery {date}, {slot} ke liye schedule hai. Dhanyavaad!",
@@ -238,7 +232,6 @@ T: dict[str, dict[str, str]] = {
         "hi": "माफ़ कीजिए, ये अपने आप नहीं हो पाया। हमारी टीम जल्दी आपसे बात करेगी। आप {ops} पर कॉल भी कर सकते हैं।",
         "ta": "மன்னிக்கவும், இதைத் தானாக முடிக்க முடியவில்லை. எங்கள் குழு விரைவில் தொடர்பு கொள்ளும். நீங்கள் {ops} எண்ணையும் அழைக்கலாம்.",
     },
-    # ---- guard rails ------------------------------------------------------
     "no_promise": {
         "en": "I'm sorry, I can't offer a refund or discount. I can book a new delivery for you, or send the order back to the brand. Which would you prefer?",
         "hinglish": "Maaf kijiye, refund ya discount hum nahi de sakte. Hum nayi delivery book kar sakte hain, ya order brand ko wapas bhej sakte hain. Aap kya chahenge?",

@@ -188,7 +188,7 @@ def phrase(completer: Phraser | None, key: str, reference: str, lang: str, custo
     if completer is None or key in LOCKED_KEYS or customer_text is None:
         return reference, None, {"key": key, "result": "template"}
     if _PINCODE.search(reference):
-        return reference, None, {"key": key, "result": "template", "reason": "address data"}  # never to the LLM
+        return reference, None, {"key": key, "result": "template", "reason": "address data"}
     tokens: dict[str, str] = {}
     for value in sorted({v for v in private if len(v) >= 3 and v in reference}, key=len, reverse=True):
         tokens[f"[[{len(tokens) + 1}]]"] = value

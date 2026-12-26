@@ -106,7 +106,7 @@ class TmsClient:
             self.limiter.acquire(key)
             try:
                 resp = self.http.request(method, path, params=params, json=json, headers=headers)
-            except httpx.TransportError as e:  # timeouts, connection resets, dropped responses
+            except httpx.TransportError as e:
                 last_error = f"{type(e).__name__}: {e}"
                 log.warning("tms_transport_error", path=path, attempt=attempt + 1, error=last_error)
                 self._sleep(self._backoff(attempt))
@@ -129,7 +129,6 @@ class TmsClient:
             return body
         raise TmsRetryableError(f"TMS {method} {path} failed after {self.max_attempts} attempts: {last_error}")
 
-    # ---- reads -------------------------------------------------------------
     def iter_ndrs(self, key: str, status: str = "open", per_page: int = 50) -> Iterator[dict[str, Any]]:
         page: int | None = 1
         while page:
@@ -152,7 +151,6 @@ class TmsClient:
         return self._request("POST", "/v1/sandbox/ndr", key, idempotency_key=str(uuid.uuid4()),
                              json={"reason_code": reason_code, "language": language, "customer_name": customer_name})
 
-    # ---- writes ------------------------------------------------------------
     def write(self, key: str, awb: str, action: str, payload: dict[str, Any], idempotency_key: str) -> dict[str, Any]:
         return self._request("POST", f"/v1/shipments/{awb}/{WRITE_PATHS[action]}", key, json=payload,
                              idempotency_key=idempotency_key)

@@ -29,7 +29,7 @@ def test_retries_5xx_then_succeeds(clock):
     tms = client_with(scripted([httpx.Response(500), httpx.Response(503), httpx.Response(200, json={"pincode": "400001",
                                                                                                     "serviceable": True})]), clock)
     assert tms.check_pincode("k", "400001")["serviceable"] is True
-    assert clock.slept > 0  # backed off between attempts
+    assert clock.slept > 0
 
 
 def test_honours_retry_after_on_429(clock):

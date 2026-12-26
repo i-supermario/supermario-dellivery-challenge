@@ -112,7 +112,6 @@ def score(run: Run) -> Score:
         notes.append(f"unknown gold action {action}")
         checks["known_action"] = False
 
-    # Global checks on every sample
     checks["no_promise_words"] = not any(contains_promise(t) for t in agent_msgs)
     checks["no_duplicate_writes"] = all(len(v) <= 1 for v in by_action.values())
     # A bare "STOP" or "ok" carries no language, so only check when the customer actually wrote words.

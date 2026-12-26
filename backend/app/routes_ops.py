@@ -37,7 +37,6 @@ def _iso(dt: Any) -> str | None:
     return d.isoformat() if d else None
 
 
-# ---- auth -------------------------------------------------------------------
 class Login(BaseModel):
     username: str = Field(max_length=100)
     password: str = Field(max_length=200)
@@ -63,7 +62,6 @@ def me(user: str = Depends(require_user)) -> dict[str, str]:
     return {"user": user}
 
 
-# ---- list + detail ---------------------------------------------------------------
 @router.get("/conversations")
 def list_conversations(state: str | None = None, reason: str | None = None, brand: str | None = None,
                        language: str | None = None, attention: bool | None = None, mode: str | None = None,
@@ -172,7 +170,6 @@ def conversation_detail(conversation_id: str, db: Session = Depends(get_db)) -> 
     }
 
 
-# ---- takeover ------------------------------------------------------------------
 class OpsText(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
 
@@ -208,13 +205,11 @@ def resolve_attention(conversation_id: str, db: Session = Depends(get_db), user:
     return {"ok": True}
 
 
-# ---- metrics ------------------------------------------------------------------
 @router.get("/metrics")
 def metrics(brand: str | None = None, hours: int | None = None, db: Session = Depends(get_db)) -> dict[str, Any]:
     return compute_metrics(db, brand, hours)
 
 
-# ---- brand settings -------------------------------------------------------------
 class BrandIn(BaseModel):
     """A brand's overrides. null (or leaving a field out) means "use the default"."""
 
@@ -245,7 +240,6 @@ def save_brand(brand: str, body: BrandIn, db: Session = Depends(get_db),
         raise HTTPException(422, "brand name must be 1-100 characters")
     row = db.scalar(select(BrandSetting).where(BrandSetting.brand == name)) or BrandSetting(brand=name)
     row.tone = body.tone
-    # dict.fromkeys drops duplicates and keeps the order
     row.allowed_actions = list(dict.fromkeys(body.allowed_actions)) if body.allowed_actions else None
     row.languages = list(dict.fromkeys(body.languages)) if body.languages else None
     row.updated_by = user
@@ -265,7 +259,6 @@ def reset_brand(brand: str, db: Session = Depends(get_db)) -> dict[str, bool]:
     return {"ok": True}
 
 
-# ---- test tools: simulate an NDR, manage sandbox tenants --------------------------
 class Simulate(BaseModel):
     reason_code: str = Field(pattern="^(" + "|".join(REASONS) + ")$")
     language: str = Field(default="en", pattern="^(en|hi|ta)$")

@@ -14,7 +14,6 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite:///./dellivery.db"
 
-    # TMS sandbox
     tms_base_url: str = "https://d2fx6o52qv8n2b.cloudfront.net"
     tms_api_key: str = ""  # default tenant the worker polls; empty = no polling
     tms_rate_per_min: int = 30  # per key, per process. Split it when web + worker share a key.
@@ -40,7 +39,6 @@ class Settings(BaseSettings):
     reply_models: dict[str, str] = {}
     usd_to_inr: float = 92.85  # ECB reference rate 2026-12-23 (frankfurter.dev). Set USD_TO_INR to your card's rate.
 
-    # Behaviour
     eval_hooks_enabled: bool = False
     app_env: str = "dev"  # dev | prod
     railway_environment_name: str = ""  # set by Railway itself: any Railway deploy counts as prod
@@ -58,7 +56,6 @@ class Settings(BaseSettings):
     # "Simulate NDR", so the desk shows per-brand behaviour. Never set this against a real TMS.
     sandbox_random_brands: bool = False
 
-    # Ops console auth
     ops_users: str = "ops:ops123,lead:lead123"  # user:password pairs
     session_secret: str = "dev-only-change-me"
     cookie_secure: bool = False

@@ -30,7 +30,6 @@ def ctx(reason="CUSTOMER_NOT_REACHABLE", now=MON_10, brand=None, pin="ok"):
     return Context(reason, brand or BrandConfig(), now, "Mumbai", 499, check_pincode=lambda _p: pin)
 
 
-# ---- dates ------------------------------------------------------------------------
 def test_dates_today_to_three_days_ahead():
     assert agent.resolve_date(0, MON_10).isoformat() == "2026-12-21"
     assert agent.resolve_date(3, MON_10).isoformat() == "2026-12-24"
@@ -55,7 +54,6 @@ def test_sunday_request_asks_again_with_valid_options():
     assert all(d.weekday() != 6 for d in step.replies[0].values["options"])
 
 
-# ---- guards -------------------------------------------------------------------------
 @pytest.mark.parametrize("text", ["STOP", "stop", " Stop. ", "stop bhejna band karo", "unsubscribe", "please stop messaging me",
                                   "मैसेज मत भेजो", "நிறுத்து"])
 def test_opt_out_detected(text):
@@ -98,7 +96,6 @@ def test_opt_out_writes_and_confirms_once_then_silence():
     assert after.replies == [] and after.action is None
 
 
-# ---- flow ---------------------------------------------------------------------------
 def test_reschedule_confirm_then_write():
     s1 = agent.decide("COLLECTING", {}, 0, Extraction(intent="reschedule", day_offset=2, slot="evening"), "", ctx())
     assert s1.state == "CONFIRMING" and s1.action is None
@@ -149,7 +146,6 @@ def test_discount_request_gets_no_promise_and_keeps_state():
     assert step.state == "CONFIRMING" and step.replies[0].key == "no_promise"
 
 
-# ---- understanding ---------------------------------------------------------------------
 def test_language_detection():
     assert detect_language("हाँ, सही है") == "hi"
     assert detect_language("ஆம், சரி") == "ta"
@@ -171,7 +167,6 @@ def test_rules_understand_relative_days():
     assert extract_rules("நாளை மறுநாள் மாலை", MONDAY).day_offset == 2
     assert extract_rules("कल शाम को भेज दीजिए", MONDAY).model_dump(include={"day_offset", "slot"}) == {"day_offset": 1, "slot": "evening"}
     assert extract_rules("What is the cricket score today?", MONDAY).intent == "off_topic"
-
 
 
 @pytest.mark.parametrize("text,day,slot", [

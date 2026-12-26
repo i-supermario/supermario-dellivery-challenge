@@ -48,9 +48,6 @@ class Deps:
     phraser: Phraser | None = None  # None: template text only
 
 
-# ---------------------------------------------------------------------------
-# Rendering
-# ---------------------------------------------------------------------------
 def render_reply(reply: Reply, lang: str) -> str:
     values: dict[str, Any] = {}
     for k, v in reply.values.items():
@@ -67,9 +64,6 @@ def render_reply(reply: Reply, lang: str) -> str:
     return render(reply.key, lang, **values)
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
 def customer_opted_out(db: Session, shipment: Shipment, settings: Settings) -> bool:
     if shipment.opted_out:
         return True
@@ -150,9 +144,6 @@ def _word(db: Session, conv: Conversation, key: str, reference: str, lang: str, 
     return text
 
 
-# ---------------------------------------------------------------------------
-# Ingest + start
-# ---------------------------------------------------------------------------
 def get_or_create_tenant(db: Session, api_key: str, name: str = "tenant", poll_enabled: bool = False) -> Tenant:
     tenant = db.scalar(select(Tenant).where(Tenant.api_key == api_key))
     if tenant is None:
@@ -223,9 +214,6 @@ def start_conversation(db: Session, shipment: Shipment, now: datetime, settings:
     return conv, [text]
 
 
-# ---------------------------------------------------------------------------
-# Customer message
-# ---------------------------------------------------------------------------
 def _guard_extraction(text: str, lang: str) -> Extraction | None:
     if is_opt_out(text):
         return Extraction(intent="opt_out", language=lang)  # type: ignore[arg-type]
@@ -346,9 +334,6 @@ def _perform_action(db: Session, conv: Conversation, step: agent.Step, replies: 
     return [("write_failed", render_reply(Reply("write_failed", {"ops": deps.settings.ops_contact}), lang))]
 
 
-# ---------------------------------------------------------------------------
-# Ops actions
-# ---------------------------------------------------------------------------
 def takeover(db: Session, conv: Conversation, user: str) -> None:
     conv.mode = "human"
     add_event(db, conv.shipment_id, "takeover", {"by": user}, conv.id)
@@ -378,9 +363,6 @@ def resolve_attention(db: Session, conv: Conversation, user: str) -> None:
     db.commit()
 
 
-# ---------------------------------------------------------------------------
-# Background jobs
-# ---------------------------------------------------------------------------
 def run_reminders(db: Session, now: datetime, settings: Settings, phraser: Phraser | None = None) -> dict[str, int]:
     """One reminder after silence, then hand off to the ops desk. Never messages opted-out customers."""
     remind_before = to_db_time(now - timedelta(minutes=settings.reminder_after_min))
