@@ -78,6 +78,37 @@ T: dict[str, dict[str, str]] = {
         "hi": "कूरियर Rs {amount} कैश नहीं ले पाया। आप चाहें तो ऑनलाइन पे कर सकते हैं (हम पेमेंट लिंक भेज देंगे), या डिलीवरी का कोई नया दिन चुन लीजिए।",
         "ta": "கூரியரால் Rs {amount} பணத்தைப் பெற முடியவில்லை. நீங்கள் ஆன்லைனில் செலுத்தலாம் (பாதுகாப்பான கட்டண இணைப்பை அனுப்புவோம்), அல்லது புதிய டெலிவரி நாளைத் தேர்ந்தெடுக்கலாம்.",
     },
+    # ---- the opening question again, short (redirects, unclear replies, reminders) ----
+    "reask_CUSTOMER_NOT_REACHABLE": {
+        "en": "So, which day and time suit you? Any day from today up to 3 days ahead, except Sunday.",
+        "hinglish": "Toh, kaunsa din aur time theek rahega? Aaj se 3 din tak koi bhi din, Ravivaar chhodkar.",
+        "hi": "तो, कौन सा दिन और टाइम ठीक रहेगा? आज से 3 दिन तक कोई भी दिन, रविवार छोड़कर।",
+        "ta": "சரி, எந்த நாள், எந்த நேரம் வசதி? இன்று முதல் 3 நாட்களுக்குள், ஞாயிறு தவிர.",
+    },
+    "reask_FUTURE_DELIVERY_REQUESTED": {
+        "en": "So, which day and time suit you? Any day from today up to 3 days ahead, except Sunday.",
+        "hinglish": "Toh, kaunsa din aur time theek rahega? Aaj se 3 din tak koi bhi din, Ravivaar chhodkar.",
+        "hi": "तो, कौन सा दिन और टाइम ठीक रहेगा? आज से 3 दिन तक कोई भी दिन, रविवार छोड़कर।",
+        "ta": "சரி, எந்த நாள், எந்த நேரம் வசதி? இன்று முதல் 3 நாட்களுக்குள், ஞாயிறு தவிர.",
+    },
+    "reask_ADDRESS_ISSUE": {
+        "en": "Could you send your full address with a landmark and the 6-digit pincode?",
+        "hinglish": "Apna poora address, landmark aur 6 ankon ka pincode bhej denge?",
+        "hi": "अपना पूरा पता, लैंडमार्क और 6 अंकों का पिनकोड भेज देंगे?",
+        "ta": "உங்கள் முழு முகவரி, அருகிலுள்ள அடையாளம், 6 இலக்க பின்கோடு அனுப்ப முடியுமா?",
+    },
+    "reask_CUSTOMER_REFUSED": {
+        "en": "Do you still want the order? We can bring it again, or send it back to the brand.",
+        "hinglish": "Kya aapko order abhi bhi chahiye? Hum dobara la sakte hain, ya brand ko wapas bhej sakte hain.",
+        "hi": "क्या आपको ऑर्डर अभी भी चाहिए? हम फिर से ला सकते हैं, या ब्रांड को वापस भेज सकते हैं।",
+        "ta": "உங்களுக்கு இன்னும் ஆர்டர் வேண்டுமா? மீண்டும் கொண்டு வரலாம், அல்லது பிராண்டுக்குத் திருப்பி அனுப்பலாம்.",
+    },
+    "reask_COD_NOT_READY": {
+        "en": "Would you like to pay online (we'll send a secure payment link), or pick a new delivery day?",
+        "hinglish": "Online pay karna chahenge (hum secure payment link bhejenge), ya delivery ka naya din chunenge?",
+        "hi": "ऑनलाइन पे करना चाहेंगे (हम पेमेंट लिंक भेज देंगे), या डिलीवरी का नया दिन चुनेंगे?",
+        "ta": "ஆன்லைனில் செலுத்த விரும்புகிறீர்களா (பாதுகாப்பான கட்டண இணைப்பை அனுப்புவோம்), அல்லது புதிய டெலிவரி நாளைத் தேர்ந்தெடுக்கிறீர்களா?",
+    },
     # ---- collecting -------------------------------------------------------
     "ask_day": {
         "en": "Which day works for you? We can come on {options}.",

@@ -30,7 +30,8 @@ _EXTRA_BANNED = re.compile(
     r"guarantee|promise|compensat|coupon|voucher|\bfree\b|\bgift|offer|मुफ़्त|मुफ्त|फ्री|गारंटी|मुआवज़ा|कूपन|"
     r"இலவச|உத்தரவாத|இழப்பீடு|https?://|www\.|\.com\b|@", re.I)
 _DIGITS = re.compile(r"\d+")
-_PROMPT_LEAK = re.compile(r"REFERENCE|FACTS|EARLIER|KEEP|Customer wrote")
+# Prompt words, or the customer in the third person (a reply says "you"): the model wrote notes, not a message.
+_PROMPT_LEAK = re.compile(r"REFERENCE|FACTS|EARLIER|KEEP|\b[Tt]he customer\b|\bgrahak\b|ग्राहक|வாடிக்கையாளர்|रेफ़रेंस")
 _SCRIPT = {"hi": "hi", "ta": "ta", "en": None, "hinglish": None}
 _LANG_NAME = {"en": "English", "hinglish": "Hinglish (Hindi in Roman script)", "hi": "Hindi in Devanagari script",
               "ta": "Tamil in Tamil script"}
@@ -66,7 +67,7 @@ customer wrote ("10 baje", "the 1st"): refer to it in words instead.
 - Never promise or mention refunds, discounts, cashback, free delivery, compensation, coupons or gifts. Never \
 guarantee anything. Never invent a policy, a reason, a delivery time or a status. Never say you noted or will pass on \
 a request the REFERENCE does not confirm.
-- Begin by responding in a few words to what the customer said: a reason (salary day, travel), a wish we cannot meet \
+- If the customer wrote something, begin by responding to it in a few words (if they wrote nothing, just reword): a reason (salary day, travel), a wish we cannot meet \
 exactly ("before 10", "call me first": say plainly you can't confirm that; never use the word "promise"), a complaint or frustration (a short \
 apology). If the FACTS answer their question, answer in one short clause. Otherwise do not guess.
 - Keep every [[n]] token and every KEEP item exactly as written. If the REFERENCE greets the customer by name, \

@@ -262,3 +262,11 @@ def test_same_question_with_nothing_new_counts_as_unclear_then_hands_off():
 @pytest.mark.parametrize("text", ["mera order", "iske badle cashback", "usko cancel"])
 def test_common_hinglish_words_are_detected(text):
     assert detect_language(text, "en") == "hinglish"
+
+
+def test_redirect_reasks_the_short_question_not_the_whole_opener():
+    from app.templates import render
+
+    q = agent.current_question(agent.COLLECTING, {}, ctx())
+    assert q.key == "reask_CUSTOMER_NOT_REACHABLE"
+    assert len(render(q.key, "en")) < len(render("q_CUSTOMER_NOT_REACHABLE", "en"))

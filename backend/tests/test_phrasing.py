@@ -36,6 +36,7 @@ class FakeLLM:
     ("We will deliver on Tue, 22 Dec, evening (4-8pm).", "dropped the question"),
     ("हम Tue, 22 Dec, evening (4-8pm) को डिलीवर करेंगे। ठीक है?", "wrong language"),
     ("REFERENCE says Tue, 22 Dec, evening (4-8pm). Is that correct?", "reasoning leaked"),
+    ("Tue, 22 Dec, evening (4-8pm) is what the customer wants. Is that correct?", "reasoning leaked"),
     ("Wait, let me fix that.\nWe will deliver on Tue, 22 Dec, evening (4-8pm). Is that correct?", "reasoning leaked"),
 ])
 def test_check_rejects_unsafe_rewrites(candidate: str, reason: str) -> None:
@@ -153,3 +154,10 @@ def test_tomorrow_is_allowed_only_when_the_date_is_tomorrow() -> None:
     assert check(ok, REF, "en", facts) is None
     facts.today = date(2026, 12, 20)  # then 22 Dec is the day after tomorrow
     assert check(ok, REF, "en", facts) == "added today/tomorrow"
+
+
+@pytest.mark.parametrize("candidate", ["ग्राहक का सवाल है कि कॉल होगा या नहीं। बुक कर दूँ?",
+                                       "வாடிக்கையாளர் கேட்கிறார். புக் பண்ணலாமா?"])
+def test_check_rejects_notes_about_the_customer_in_hindi_and_tamil(candidate: str) -> None:
+    lang = "hi" if "ग" in candidate else "ta"
+    assert check(candidate, "बुक कर दूँ?" if lang == "hi" else "புக் பண்ணலாமா?", lang) == "reasoning leaked"

@@ -92,6 +92,11 @@ def opening_question(ctx: Context) -> Reply:
     return Reply(f"q_{ctx.reason_code}", {"amount": int(ctx.cod_amount)})
 
 
+def reask_question(ctx: Context) -> Reply:
+    """The opening question again, short: the first message already explained the problem."""
+    return Reply(f"reask_{ctx.reason_code}", {"amount": int(ctx.cod_amount)})
+
+
 def action_payload(pending: dict[str, Any], city: str) -> dict[str, Any]:
     action = pending["action"]
     if action == "reattempt":
@@ -158,7 +163,7 @@ def current_question(state: str, pending: dict[str, Any], ctx: Context) -> Reply
         return confirm_reply(pending, ctx)
     if pending.get("action"):
         return advance(dict(pending), ctx)[1]
-    return opening_question(ctx)
+    return reask_question(ctx)
 
 
 # ---------------------------------------------------------------------------
@@ -259,7 +264,7 @@ def decide(state: str, pending: dict[str, Any], unclear_count: int, e: Extractio
     if e.intent in ("reschedule", "address_change", "pay_online", "refuse"):
         wanted = {"reschedule": "reattempt", "address_change": "address", "pay_online": "prepaid", "refuse": "rto"}[e.intent]
         if wanted not in ctx.brand.allowed_actions:
-            return Step(state, pending, [Reply("action_not_allowed", {"question": opening_question(ctx)})])
+            return Step(state, pending, [Reply("action_not_allowed", {"question": reask_question(ctx)})])
         merged, error = _merge(e, pending, ctx)
         if error:
             return Step(COLLECTING, merged, [error])
