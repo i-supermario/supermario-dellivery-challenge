@@ -156,21 +156,29 @@ Per-brand tone, allowed actions and languages: [backend/app/brands.yaml](backend
 
 ## Eval results
 
-Rules provider, frozen clock. Reports are in [backend/evals/reports](backend/evals/reports).
+Frozen clock, fake TMS. Production runs rules-first + Claude Haiku 5.5: the rules answer most turns, and the LLM only sees unclear or off-topic ones (never an address). Reports are in [backend/evals/reports](backend/evals/reports).
 
-| Run | Pass |
-|---|---|
-| All 300 samples + 16 hand-written edge cases | **316 / 316** |
-| Same, with a flaky TMS (random 500s, 429s, lost write responses) | **316 / 316**, 0 duplicate writes |
-| Holdout split only (30%, not used for tuning) | **92 / 92** |
-| Plus 1,475 generated variants (`--variants`): the samples recombined, answered one piece per message, rephrased, typed without punctuation, in all 4 languages | **1,491 / 1,491**, also with a flaky TMS |
+| Run | Rules only | Rules-first + Haiku |
+|---|---|---|
+| 300 samples + 20 hand-written edge cases | **320 / 320** | **320 / 320** |
+| Same, flaky TMS (random 500s, 429s, lost write responses) | **320 / 320**, 0 duplicate writes | **320 / 320**, 0 duplicate writes |
+| Plus 1,475 generated variants (recombined, one piece per message, rephrased, no punctuation, 4 languages) | **1,495 / 1,495** | **1,495 / 1,495** |
+| Unseen batch 2: 40 fresh cases, run once before any fix | 29 / 40 at first run, **38 / 40** now | 33 / 40 at first run, **40 / 40** now |
 
-Honest caveat: the rules extractor was built while looking at these samples, so hidden conversations will score lower. The variants narrow that gap (the first run found 141 failures, now fixed: the reply language flipping to English on "ok" or a typed address, "I wasn't home" or "the address is wrong" on its own read as off-topic, an address line without keywords, Hindi/Tamil spellings of "cancel" and "discount"), but they are built from the same building blocks. The `anthropic` provider exists for phrasing the rules miss. Measure it with `uv run python -m evals.run --provider anthropic --split holdout --flaky` (needs `ANTHROPIC_API_KEY`). I haven't run it yet.
+Honest caveat: the rules were built while looking at the samples, and batch 2 has since informed fixes too, so the "first run" numbers are the best guess for hidden conversations. Naturalness (Claude Sonnet as judge, 1-5): 3.60 on batch 2.
 
-**₹ per rescued shipment:**
-- Rules provider: **₹0** (no LLM calls).
-- Claude Opus 5.5, estimated, not measured. Per extraction call, about 1,000 input tokens + about 300 output tokens (JSON + low-effort thinking): about $0.01, or **₹0.85**. That's about 1.6 calls per conversation, and 62% of sample conversations end in a rescue, so about **₹2 per rescue**. That is under Ritu's ₹10 bar.
-- The console shows the measured figure once the provider is on.
+**₹ per rescued shipment** (measured, Rs 92.85/USD):
+- Rules only: **₹0**.
+- Rules-first + Haiku: **₹0.07** on the samples (₹0.12 on the harder unseen batch). About 4% of sample turns reach the LLM.
+- The ops console's metrics page shows the live figure.
+
+## Known limitations
+
+- Hidden conversations will score lower than the tuned evals (see the first-run numbers above).
+- Hindi and Tamil lines were reviewed by an LLM (`evals.review_templates`), not yet by a native speaker.
+- The address read-back uses the city from the NDR, because the TMS pincode endpoint returns no city.
+- The rate limiter lives in memory, per process. Move it to Redis or Postgres if the API runs as more than one replica.
+- No outbound voice call: silent customers get one reminder, then go to the ops desk.
 
 ## Repository layout
 

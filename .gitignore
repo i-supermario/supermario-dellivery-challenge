@@ -25,3 +25,11 @@ web/dist/
 # challenge inputs (kept local, not part of the submission)
 /docs/problem.md
 /dellivery-pack
+walkthrough-script.md
+
+# local working notes (not part of the submission)
+CLAUDE.md
+STATUS.md
+
+# eval reports: the .md files are the record
+backend/evals/reports/*.json

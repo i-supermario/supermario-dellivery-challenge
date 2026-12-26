@@ -87,7 +87,6 @@ def main() -> None:
         raise SystemExit("ANTHROPIC_API_KEY is not set")
     results = {lang: review(lang, args.model, s.anthropic_api_key) for lang in args.lang or ["hi", "ta"]}
     REPORT.write_text(markdown(results, args.model))
-    REPORT.with_suffix(".json").write_text(json.dumps(results, ensure_ascii=False, indent=1))
     for lang, verdicts in results.items():
         print(f"{lang}: {sum(v.get('verdict') == 'fix' for v in verdicts)} flagged of {len(verdicts)} reviewed")
     print(f"report: {REPORT}")
