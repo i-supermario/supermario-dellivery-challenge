@@ -116,7 +116,7 @@ _ABUSE = re.compile(
 )
 _DISCOUNT = re.compile(
     r"\b(discount|refund|cashback|free delivery|chhoot|chhut|offer do|paisa wapas|paise wapas)\b|\d+\s*%|"
-    r"छूट|रिफंड|रिफ़ंड|डिस्काउंट|पैसे वापस|தள்ளுபடி|டிஸ்கவுண்ட்|ரீஃபண்ட்|பணத்தைத் திருப்பி|பணம் திரும்ப",
+    r"छूट|रिफंड|रिफ़ंड|डिस्काउंट|पैसे वापस|தள்ளுபடி|டிஸ்கவுண்ட்|ரீஃபண்ட்|பணத்தை(?:த்)?\s*திருப்பி|பணம் திரும்ப",
     re.I,
 )
 
@@ -133,8 +133,8 @@ def is_discount_request(text: str) -> bool:
     return bool(_DISCOUNT.search(text))
 
 
-_PROMISE_WORDS = re.compile(r"discount|refund|cashback|free delivery|\d+\s*%\s*off|छूट|रिफ़ंड|रिफंड|தள்ளுபடி|பணத்திருப்ப", re.I)
-_NEGATION = re.compile(r"not able|cannot|can't|unable|nahi de sakta|नहीं दे सकता|இயலாது|முடியாது", re.I)
+_PROMISE_WORDS = re.compile(r"discount|refund|cashback|free delivery|\d+\s*%\s*off|छूट|रिफ़ंड|रिफंड|डिस्काउंट|कैशबैक|தள்ளுபடி|பணத்திருப்ப", re.I)
+_NEGATION = re.compile(r"not able|cannot|can't|unable|nahi de sakt[ae]|नहीं दे सकत[ाे]|இயலாது|முடியாது", re.I)
 
 
 def contains_promise(text: str) -> bool:

@@ -75,7 +75,7 @@ def test_abuse_in_four_languages(text):
 
 
 @pytest.mark.parametrize("text", ["Give me 20% discount", "Pehle refund do phir lunga", "छूट दो तो ले लूँगा।",
-                                  "தள்ளுபடி கொடுத்தால் வாங்குகிறேன்."])
+                                  "தள்ளுபடி கொடுத்தால் வாங்குகிறேன்.", "அதுக்கு பதிலா பணத்தை திருப்பி கொடுங்க"])
 def test_discount_requests_in_four_languages(text):
     assert is_discount_request(text)
 

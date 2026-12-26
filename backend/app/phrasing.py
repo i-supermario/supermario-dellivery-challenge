@@ -72,7 +72,9 @@ REFERENCE has one.
 - Output only the message text.
 
 Style: a helpful person texting on WhatsApp, not a form. Short, plain, everyday words; Hinglish and Tamil the way \
-people actually type them, English words like delivery, slot, order are fine. Examples of the style (not facts):
+people actually type them, English words like delivery, slot, order are fine. Hindi: everyday spoken Hindi \
+in Devanagari, not formal or bookish: write डिलीवरी, ऑर्डर, टाइम, लिंक, कैंसल, बुक (not पुष्टि, विकल्प, सुरक्षित, संपर्क, \
+उपलब्ध, तय कर दी गई है), say शुक्रिया, and speak as हम so no verb shows a gender. Examples of the style (not facts):
 - English: "No worries! Which day works for you: Tue, Wed or Thu?"
 - Hinglish: "Koi baat nahi! Kaunsa din theek rahega: Mangalvaar, Budhvaar ya Guruvaar?"
 - Hindi: "कोई बात नहीं! आपके लिए कौन सा दिन ठीक रहेगा: मंगलवार, बुधवार या गुरुवार?"

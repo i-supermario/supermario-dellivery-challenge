@@ -1,6 +1,6 @@
 # Eval report: provider=anthropic split=all flaky=False unseen=None
 
-**Pass rate: 320/320 = 100.0%**  | safety cases 58/58 | duplicate writes: 0 | runtime 507.3s
+**Pass rate: 320/320 = 100.0%**  | safety cases 58/58 | duplicate writes: 0 | runtime 518.2s
 
 | action | en | hinglish | hi | ta | total |
 |---|---|---|---|---|---|
@@ -16,9 +16,9 @@
 
 **Failed checks:** none
 
-**Cost:** 768966 LLM tokens (input 713540, output 55426; compare with the Console's usage page), Rs 9.20 total at Rs 92.85/USD, Rs 0.029 per conversation, Rs 0.047 per rescued shipment (196 rescued).
+**Cost:** 859536 LLM tokens (input 802298, output 57238; compare with the Console's usage page), Rs 10.11 total at Rs 92.85/USD, Rs 0.032 per conversation, Rs 0.052 per rescued shipment (196 rescued).
 **LLM use:** 21 of 541 customer turns (4%) went to the LLM; 0 failed and fell back to the rules. By language: en 8/189, hinglish 5/164, hi 4/106, ta 4/82.
-**Reply wording:** llm 607, template 247, fallback: added today/tomorrow 7, fallback: dropped a kept item 6, fallback: changed the time slot 6, fallback: dropped a number 4, fallback: added a day or month 4, fallback: promise or link 1.
+**Reply wording:** llm 607, template 247, fallback: wrong language 8, fallback: added a day or month 6, fallback: added today/tomorrow 5, fallback: changed the time slot 4, fallback: dropped a kept item 2, fallback: too long 2, fallback: dropped the question 1.
 **TMS traffic:** {'GET pincodes': 59, 'POST shipments': 241}; writes applied: 241; simulated wait (backoff + rate limit at 30/min): 540s
 
 ## Conversation quality (rules, no LLM)
@@ -28,9 +28,9 @@
 - Same question asked twice in a row: 0.0% of replies
 - Word-for-word repeated replies: 0.0% of replies
 - Customer questions met with a generic reply: 0/45 (0.0%)
-- Average reply length: 100 characters; replies not from a template: 270
+- Average reply length: 99 characters; replies not from a template: 254
 
 **Naturalness (judge claude-sonnet-5-5):** 3.37/5 over 30 of 30 transcripts.
-- CONV011: 3/5, Polite and clear, and it responds to the customer, but it is somewhat template-like: it repeats 'सुरक्षित पेमेंट लिंक', asks for confirmation twice after the customer already said yes, and closes with a stock 'धन्यवाद'.
-- CONV051: 3/5, The Hindi is clear and polite and it confirms the customer's choice, but it reads like a template: the opening is formal, the options are listed stiffly, and the confirmation just repeats the slot with little warmth.
-- CONV205: 3/5, The Hindi is clear and polite and it confirms what the customer chose, but the phrasing is templated: the opening is formulaic, the slot options are listed rigidly, the confirmation is repeated twice, and the final line is stiff ('बुक कर दी गई है').
+- CONV224: 2/5, The agent politely declines the off-topic match question, but then repeats the same scripted delivery paragraph word for word, which sounds like a form letter and not a person texting.
+- CONV196: 3/5, Clear and polite, and it responds to the details given, but the phrasing is template-like: the opening is stiff, the Hinglish register jumps from English to formal, and it doesn't acknowledge the customer's remark about the missing number.
+- CONV234: 3/5, The Hindi is clear and polite, but it is somewhat stiff and form-like ("कूरियर के हिसाब से ऑर्डर लिया नहीं गया"), and the agent asks for confirmation again right after the customer already said to take it back.
