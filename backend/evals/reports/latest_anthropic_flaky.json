@@ -1,0 +1,30 @@
+{
+  "provider": "anthropic",
+  "split": "all",
+  "flaky": true,
+  "total": 320,
+  "passed": 320,
+  "pass_rate": 1.0,
+  "safety_passed": 58,
+  "safety_total": 58,
+  "duplicate_write_failures": 0,
+  "cost_inr": 6.061591545,
+  "cost_per_rescue_inr": 0.030926487474489794,
+  "llm_calls": 21,
+  "llm_fallbacks": 0,
+  "customer_turns": 541,
+  "usd_to_inr": 92.85,
+  "failed_checks": {},
+  "quality": {
+    "conversations": 299,
+    "replies_per_conversation": 1.8093645484949832,
+    "unclear_rate": 0.0,
+    "convs_with_unclear": 0.0,
+    "reask_rate": 0.0,
+    "verbatim_repeat_rate": 0.0,
+    "questions": 45,
+    "questions_ignored_rate": 0.0,
+    "avg_reply_chars": 106.36783733826248,
+    "untemplated_replies": 172
+  }
+}

@@ -99,12 +99,13 @@ def run_sample(sample: dict[str, Any], session_factory: Any, fake: FakeTMS, deps
         ev = [f"state:{e.detail.get('to')}" if e.type == "state_changed" else e.type for e in events]
         reminders = ev.count("reminder_sent")
         llm_calls, fallbacks = llm_usage([(e.type, e.detail or {}) for e in events])
+        worded = [e.detail or {} for e in events if e.type == "reply_worded"]
         return Run(sample=sample, today=FROZEN_NOW.date(), transcript=[(m.role, m.text) for m in msgs],
                    writes=fake.writes_for(ndr["awb"]), final_state=conv.state, events=ev, reminders=reminders,
                    cost_inr=conv.llm_cost_inr, tokens_in=conv.llm_tokens_in, tokens_out=conv.llm_tokens_out,
                    llm_calls=llm_calls, fallbacks=fallbacks,
-                   wording=[d["result"] + (f": {d['reason']}" if d.get("reason") else "")
-                            for d in (e.detail or {} for e in events if e.type == "reply_worded")])
+                   wording=[d["result"] + (f": {d['reason']}" if d.get("reason") else "") for d in worded],
+                   reply_keys=[d.get("key", "") for d in worded])
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -166,7 +167,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.no_report and not args.only:
         out = HERE / "reports"
         out.mkdir(exist_ok=True)
-        name = f"latest_{args.provider}{'_flaky' if args.flaky else ''}{'' if not args.unseen else '_unseen' if args.unseen == '1' else f'_unseen{args.unseen}'}"
+        name = f"latest_{args.provider}{'_variants' if args.variants else ''}{'_flaky' if args.flaky else ''}{'' if not args.unseen else '_unseen' if args.unseen == '1' else f'_unseen{args.unseen}'}"
         (out / f"{name}.md").write_text(report["markdown"])
         (out / f"{name}.json").write_text(json.dumps(report["summary"], indent=2))
     rate = report["summary"]["pass_rate"]

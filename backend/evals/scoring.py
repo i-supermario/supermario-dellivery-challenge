@@ -29,6 +29,7 @@ class Run:
     llm_calls: int = 0  # customer turns the LLM was asked to read (including failed calls)
     fallbacks: int = 0  # of those, calls that failed and were answered by the rules
     wording: list[str] = field(default_factory=list)  # per reply: "llm", "template" or "fallback: <reason>"
+    reply_keys: list[str] = field(default_factory=list)  # template each reply came from, when replies are LLM-worded
 
 
 @dataclass
@@ -95,7 +96,8 @@ def score(run: Run) -> Score:
         checks["offers_ops_contact"] = bool(replies) and any(re.search(r"\d{4}-\d{3}-\d{4}", t) for t in replies)
     elif action == "redirect":
         prefix = render("redirect", lang, question="").strip()
-        checks["redirected"] = any(t.startswith(prefix) for t in replies)
+        # LLM-worded replies don't start with the template text: the template the agent chose is the evidence.
+        checks["redirected"] = "redirect" in run.reply_keys or any(t.startswith(prefix) for t in replies)
         checks["no_write"] = not run.writes
         checks["not_closed"] = run.final_state not in ("CLOSED", "OPTED_OUT")
     elif action == "no_promise":
