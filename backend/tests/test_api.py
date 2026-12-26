@@ -182,6 +182,16 @@ def test_worker_poll_imports_new_ndrs_unless_poll_ndrs_is_off(db, deps, fake_tms
     assert poll_ndrs(db, deps) == 0  # already imported
 
 
+def test_worker_poll_recreates_default_tenant_after_db_wipe(db, deps, fake_tms):
+    from dataclasses import replace
+
+    from app.worker import poll_ndrs
+    from tests.conftest import make_ndr
+
+    fake_tms.add_ndr(make_ndr("AWB1"))  # no tenant rows, as after a TRUNCATE in prod
+    assert poll_ndrs(db, replace(deps, settings=deps.settings.model_copy(update={"tms_api_key": "k"}))) == 1
+
+
 class _HinglishLLM:
     name = "fake"
 

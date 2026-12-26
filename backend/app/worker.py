@@ -27,6 +27,9 @@ def poll_ndrs(db: Session, deps: svc.Deps) -> int:
     started = 0
     if not deps.settings.poll_ndrs:
         return started
+    if deps.settings.tms_api_key:  # re-create the default tenant if the DB was wiped while running
+        svc.get_or_create_tenant(db, deps.settings.tms_api_key, "default", poll_enabled=True)
+        db.commit()
     for tenant in db.scalars(select(Tenant).where(Tenant.poll_enabled.is_(True))).all():
         try:
             for ndr in deps.tms.iter_ndrs(tenant.api_key, status="open"):
