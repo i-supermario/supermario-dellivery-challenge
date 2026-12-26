@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, label, qs, timeAgo, usePoll } from "../api";
-import type { MetricsData } from "./Metrics";
+import { Stat, type MetricsData } from "./Metrics";
 
 interface Row {
   id: string;
@@ -178,16 +178,6 @@ export default function OpsList() {
           <button className="secondary" disabled={page >= totalPages} onClick={() => setFilter("page", String(page + 1))}>Next →</button>
         </div>
       )}
-    </div>
-  );
-}
-
-function Stat({ label, value, hint, warn }: { label: string; value: string | number; hint?: string; warn?: boolean }) {
-  return (
-    <div className={`stat ${warn ? "warn" : ""}`}>
-      <div className="stat-value">{value}</div>
-      <div className="stat-label">{label}</div>
-      {hint && <div className="muted small">{hint}</div>}
     </div>
   );
 }

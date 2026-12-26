@@ -9,6 +9,7 @@
 import random
 import threading
 import time
+import uuid
 from collections import defaultdict, deque
 from collections.abc import Callable, Iterator
 from typing import Any
@@ -148,8 +149,6 @@ class TmsClient:
 
     def create_sandbox_ndr(self, key: str, reason_code: str, language: str, customer_name: str) -> dict[str, Any]:
         # Sandbox helper; creating an NDR twice just makes two test NDRs, so a random key is fine.
-        import uuid
-
         return self._request("POST", "/v1/sandbox/ndr", key, idempotency_key=str(uuid.uuid4()),
                              json={"reason_code": reason_code, "language": language, "customer_name": customer_name})
 

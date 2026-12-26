@@ -5,6 +5,7 @@ write) -> replies from templates. Everything is recorded in messages + the shipm
 """
 
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -85,6 +86,13 @@ def send(db: Session, conv: Conversation, text: str, now: datetime, settings: Se
     return True
 
 
+def _ctx(s: Shipment, now: datetime, check_pincode: Callable[[str], str] | None = None) -> Context:
+    ctx = Context(s.reason_code, get_brand_config(s.brand), now, s.city, s.cod_amount)
+    if check_pincode:
+        ctx.check_pincode = check_pincode
+    return ctx
+
+
 def _context(db: Session, conv: Conversation, deps: Deps, now: datetime) -> Context:
     s = conv.shipment
     api_key = s.tenant.api_key
@@ -100,8 +108,7 @@ def _context(db: Session, conv: Conversation, deps: Deps, now: datetime) -> Cont
         add_event(db, s.id, "pincode_checked", {"pincode": pin, "result": result}, conv.id)
         return result
 
-    return Context(reason_code=s.reason_code, brand=get_brand_config(s.brand), now=now, city=s.city,
-                   cod_amount=s.cod_amount, check_pincode=check_pincode)
+    return _ctx(s, now, check_pincode)
 
 
 def _lang(conv: Conversation) -> str:
@@ -177,8 +184,7 @@ def start_conversation(db: Session, shipment: Shipment, now: datetime, settings:
     lang = brand.reply_language(lang)
     first_name = (shipment.customer_name or "").split(" ")[0] or "there"
     greeting = render(f"greet_{brand.tone}", lang, name=first_name, brand=shipment.brand)
-    question = render_reply(agent.opening_question(Context(shipment.reason_code, brand, now, shipment.city,
-                                                           shipment.cod_amount)), lang)
+    question = render_reply(agent.opening_question(_ctx(shipment, now)), lang)
     text = f"{greeting} {question}"
     send(db, conv, text, now, settings)
     db.commit()
@@ -196,11 +202,6 @@ def _guard_extraction(text: str, lang: str) -> Extraction | None:
     if is_discount_request(text):
         return Extraction(intent="discount_request", language=lang)  # type: ignore[arg-type]
     return None
-
-
-def _update_language(conv: Conversation, text: str, llm_language: str | None = None) -> None:
-    # An address or "ok" (no language signal) keeps the current language; see detect_language for the LLM's part.
-    conv.language = detect_language(text, conv.language, llm_language)
 
 
 def handle_customer_message(db: Session, conv_id: str, text: str, now: datetime, deps: Deps) -> list[str]:
@@ -246,10 +247,11 @@ def handle_customer_message(db: Session, conv_id: str, text: str, now: datetime,
         add_event(db, shipment.id, "understood",
                   {"intent": extraction.intent, "provider": usage.provider, "fallback": usage.fallback}, conv.id)
         llm_read_it = usage.provider not in ("rules", "guard") and not usage.fallback
-        _update_language(conv, text, extraction.language if llm_read_it else None)
+        # An address or "ok" (no language signal) keeps the current language; see detect_language for the LLM's part.
+        conv.language = detect_language(text, conv.language, extraction.language if llm_read_it else None)
     else:
         add_event(db, shipment.id, "understood", {"intent": extraction.intent, "provider": "guard"}, conv.id)
-        _update_language(conv, text)
+        conv.language = detect_language(text, conv.language)
     lang = _lang(conv)
 
     step = agent.decide(conv.state, conv.pending or {}, conv.unclear_count, extraction, text, ctx)
@@ -344,9 +346,7 @@ def run_reminders(db: Session, now: datetime, settings: Settings) -> dict[str, i
         if conv.last_customer_at and conv.last_customer_at >= conv.last_agent_at:
             continue  # customer spoke last: their turn is being handled, not silence
         if conv.reminder_sent_at is None and conv.last_agent_at <= remind_before:
-            ctx = Context(conv.shipment.reason_code, get_brand_config(conv.shipment.brand), now, conv.shipment.city,
-                          conv.shipment.cod_amount)
-            question = agent.current_question(conv.state, conv.pending or {}, ctx)
+            question = agent.current_question(conv.state, conv.pending or {}, _ctx(conv.shipment, now))
             text = render_reply(Reply("reminder", {"brand": conv.shipment.brand, "question": question}), _lang(conv))
             if send(db, conv, text, now, settings):
                 conv.reminder_sent_at = to_db_time(now)

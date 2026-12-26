@@ -150,6 +150,8 @@ def test_ops_console_list_detail_takeover_and_metrics(client, fake_tms):
 
     m = client.get("/api/ops/metrics").json()
     assert m["contacted"] == 1 and m["rescued"] == 1 and m["rescued_pct"] == 100.0
+    assert m["tms_writes"] == {"done": 1}
+    assert client.get("/api/ops/metrics", params={"brand": "Some Other Brand"}).json()["tms_writes"] == {}
 
 
 def test_chat_page_api(client, fake_tms):
@@ -246,23 +248,16 @@ def test_reply_language_follows_the_llm_when_the_rules_have_no_signal(db, fake_t
     assert reply.startswith("Main sirf aapki delivery")
 
 
-def test_llm_language_never_overrides_the_script(db, fake_tms, deps):
+def test_llm_language_never_overrides_the_script():
     """Devanagari or Tamil script is certain; a short Roman ack keeps the customer's language."""
-    from app.conversations import _update_language
-    from app.db import Conversation
+    from app.nlu import detect_language
 
-    conv = Conversation(language="hi")
-    _update_language(conv, "मुझे कल चाहिए", llm_language="en")
-    assert conv.language == "hi"
-    _update_language(conv, "ok", llm_language="en")
-    assert conv.language == "hi"
+    assert detect_language("मुझे कल चाहिए", "hi", llm_language="en") == "hi"
+    assert detect_language("ok", "hi", llm_language="en") == "hi"
 
 
-def test_llm_language_does_not_override_clear_english(db, fake_tms, deps):
+def test_llm_language_does_not_override_clear_english():
     """Two or more common English words mean English, even if the LLM guesses Hinglish."""
-    from app.conversations import _update_language
-    from app.db import Conversation
+    from app.nlu import detect_language
 
-    conv = Conversation(language="en")
-    _update_language(conv, "was busy at work, will be home tmrw", llm_language="hinglish")
-    assert conv.language == "en"
+    assert detect_language("was busy at work, will be home tmrw", "en", llm_language="hinglish") == "en"

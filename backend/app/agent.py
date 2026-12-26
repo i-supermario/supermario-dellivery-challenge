@@ -21,6 +21,7 @@ COLLECTING, CONFIRMING, RESOLVED, CLOSED, OPTED_OUT, HANDOFF = (
     "COLLECTING", "CONFIRMING", "RESOLVED", "CLOSED", "OPTED_OUT", "HANDOFF",
 )
 ACTIVE_STATES = (COLLECTING, CONFIRMING)
+ALL_STATES = (COLLECTING, CONFIRMING, RESOLVED, CLOSED, OPTED_OUT, HANDOFF)
 MAX_DAYS_AHEAD = 3
 SLOT_END_HOUR = {"morning": 12, "afternoon": 16, "evening": 20}
 RESCUE_ACTIONS = ("reattempt", "address", "prepaid")  # outcomes that save the delivery
@@ -277,8 +278,6 @@ def decide(state: str, pending: dict[str, Any], unclear_count: int, e: Extractio
 
 
 def _strip_landmark_words(text: str) -> str:
-    import re
-
     t = re.sub(r"^\s*(near|landmark( is)?|opp\.?|opposite)\s+", "", text.strip(), flags=re.I)
     t = re.sub(r"\s+(ke paas|ke pass|के पास|அருகில்)\s*$", "", t, flags=re.I)
     return t.strip(" .।")[:120]

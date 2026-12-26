@@ -54,15 +54,15 @@ export default function Metrics() {
       {m && (
         <>
           <section className="stats">
-            <Big label="Contacted" value={m.contacted} hint="customers we messaged" />
-            <Big label="Engaged" value={m.engaged} hint="replied at least once" />
-            <Big label="Resolved" value={m.resolved} hint="outcome confirmed" />
-            <Big label="Rescued" value={`${m.rescued_pct}%`} hint={`${m.rescued} re-attempt / address / prepaid written to TMS`} />
-            <Big label="Median time to resolve" value={m.median_minutes_to_resolve == null ? "–" : `${m.median_minutes_to_resolve} min`} />
-            <Big label="₹ per rescue" value={m.cost_per_rescue_inr == null ? "–" : `₹${m.cost_per_rescue_inr}`} hint={`LLM total ₹${m.llm_cost_inr}`} />
-            <Big label="RTO confirmed" value={m.rto_confirmed} />
-            <Big label="Opted out" value={m.opted_out} />
-            <Big label="Handed to ops" value={m.handed_off} />
+            <Stat label="Contacted" value={m.contacted} hint="customers we messaged" />
+            <Stat label="Engaged" value={m.engaged} hint="replied at least once" />
+            <Stat label="Resolved" value={m.resolved} hint="outcome confirmed" />
+            <Stat label="Rescued" value={`${m.rescued_pct}%`} hint={`${m.rescued} re-attempt / address / prepaid written to TMS`} />
+            <Stat label="Median time to resolve" value={m.median_minutes_to_resolve == null ? "–" : `${m.median_minutes_to_resolve} min`} />
+            <Stat label="₹ per rescue" value={m.cost_per_rescue_inr == null ? "–" : `₹${m.cost_per_rescue_inr}`} hint={`LLM total ₹${m.llm_cost_inr}`} />
+            <Stat label="RTO confirmed" value={m.rto_confirmed} />
+            <Stat label="Opted out" value={m.opted_out} />
+            <Stat label="Handed to ops" value={m.handed_off} />
           </section>
           <div className="grid4">
             <Breakdown title="By state" data={m.by_state} />
@@ -77,9 +77,9 @@ export default function Metrics() {
   );
 }
 
-function Big({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
+export function Stat({ label, value, hint, warn }: { label: string; value: string | number; hint?: string; warn?: boolean }) {
   return (
-    <div className="stat">
+    <div className={`stat ${warn ? "warn" : ""}`}>
       <div className="stat-value">{value}</div>
       <div className="stat-label">{label}</div>
       {hint && <div className="muted small">{hint}</div>}

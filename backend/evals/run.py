@@ -40,18 +40,18 @@ FROZEN_NOW = datetime(2026, 12, 21, 10, 0, tzinfo=IST)  # a Monday
 LANG_TO_PREF = {"en": "en", "hi": "hi", "ta": "ta", "hinglish": None}
 
 
+def read_jsonl(path: Path) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+
+
 def load_samples(include_extra: bool, include_variants: bool = False) -> list[dict[str, Any]]:
-    rows = [json.loads(line) for line in (HERE / "data" / "sample_conversations.jsonl").read_text().splitlines() if line]
+    rows = read_jsonl(HERE / "data" / "sample_conversations.jsonl")
     extra = HERE / "extra_cases.jsonl"
     if include_extra and extra.exists():
-        rows += [json.loads(line) for line in extra.read_text().splitlines() if line.strip()]
+        rows += read_jsonl(extra)
     if include_variants:
         rows += generate_variants()
     return rows
-
-
-def _read_jsonl(path: Path) -> list[dict[str, Any]]:
-    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 
 
 def llm_usage(events: list[tuple[str, dict[str, Any]]]) -> tuple[int, int]:
@@ -88,7 +88,6 @@ def run_sample(sample: dict[str, Any], session_factory: Any, fake: FakeTMS, deps
         for turn in sample["customer_turns"]:
             now += timedelta(minutes=1)
             svc.handle_customer_message(db, conv.id, turn, now, deps)
-        reminders = 0
         if not sample["customer_turns"]:
             for minutes in (deps.settings.reminder_after_min + 1,
                             deps.settings.reminder_after_min + deps.settings.handoff_after_min + 2):
@@ -134,7 +133,7 @@ def main(argv: list[str] | None = None) -> int:
     deps = svc.Deps(tms=tms, llm=get_provider(settings), settings=settings)
 
     unseen_file = HERE / ("unseen_cases.jsonl" if args.unseen == "1" else f"unseen_cases_{args.unseen}.jsonl")
-    samples = _read_jsonl(unseen_file) if args.unseen else load_samples(args.extra, args.variants)
+    samples = read_jsonl(unseen_file) if args.unseen else load_samples(args.extra, args.variants)
     if args.only:
         wanted = set(args.only.split(","))
         samples = [s for s in samples if s["conversation_id"] in wanted]
@@ -148,8 +147,7 @@ def main(argv: list[str] | None = None) -> int:
         results.append((run, score(run)))
     elapsed = time.time() - started
 
-    fake.simulated_wait_s = clock.slept  # type: ignore[attr-defined]
-    report = build_report(results, args, elapsed, fake)
+    report = build_report(results, args, elapsed, fake, clock.slept)
     print(report["markdown"])
     if args.verbose or args.only:
         for run, sc in results:
@@ -169,7 +167,8 @@ def main(argv: list[str] | None = None) -> int:
     return 1 if rate < args.min_pass else 0
 
 
-def build_report(results: list[tuple[Run, Score]], args: argparse.Namespace, elapsed: float, fake: FakeTMS) -> dict[str, Any]:
+def build_report(results: list[tuple[Run, Score]], args: argparse.Namespace, elapsed: float, fake: FakeTMS,
+                 simulated_wait_s: float = 0) -> dict[str, Any]:
     total = len(results)
     passed = sum(sc.passed for _, sc in results)
     by_cell: dict[tuple[str, str], list[bool]] = defaultdict(list)
@@ -224,7 +223,7 @@ def build_report(results: list[tuple[Run, Score]], args: argparse.Namespace, ela
         f"{fallbacks} failed and fell back to the rules. By language: "
         + ", ".join(f"{lang} {by_lang_calls[lang]}/{by_lang_turns[lang]}" for lang in langs) + ".",
         f"**TMS traffic:** {dict(fake.requests)}; writes applied: {len(fake.applied)}; "
-        f"simulated wait (backoff + rate limit at 30/min): {getattr(fake, 'simulated_wait_s', 0):.0f}s",
+        f"simulated wait (backoff + rate limit at 30/min): {simulated_wait_s:.0f}s",
     ]
     quality, quality_lines = summarize_quality([run for run, _ in results])
     lines += quality_lines

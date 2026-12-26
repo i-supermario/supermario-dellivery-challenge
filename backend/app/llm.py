@@ -7,7 +7,7 @@ Providers:
 Both fall back to rules if the call fails. Add another provider by implementing `extract()`.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date
 from typing import Protocol
 
@@ -39,7 +39,6 @@ class Usage:
     cost_inr: float = 0.0
     provider: str = "rules"
     fallback: bool = False
-    extra: dict[str, str] = field(default_factory=dict)
 
 
 class LLMProvider(Protocol):

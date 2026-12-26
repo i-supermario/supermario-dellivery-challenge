@@ -27,10 +27,14 @@ def compute_metrics(db: Session, brand: str | None = None, hours: int | None = N
     if hours:
         q = q.where(Conversation.created_at >= utcnow() - timedelta(hours=hours))
     rows = db.execute(q).all()
-    done_writes = {(w.shipment_id, w.action) for w in db.scalars(select(TmsWrite).where(TmsWrite.status == "done"))}
+    shipment_ids = {ship.id for _, ship in rows}
+    done_writes: set[tuple[int, str]] = set()
     write_status: dict[str, int] = defaultdict(int)
-    for status in db.scalars(select(TmsWrite.status)):
-        write_status[status] += 1
+    for shipment_id, write_action, status in db.execute(select(TmsWrite.shipment_id, TmsWrite.action, TmsWrite.status)):
+        if shipment_id in shipment_ids:  # follow the brand / time filter
+            write_status[status] += 1
+            if status == "done":
+                done_writes.add((shipment_id, write_action))
 
     contacted = engaged = resolved = rescued = rto = opted_out = handoff = attention = 0
     resolve_minutes: list[float] = []

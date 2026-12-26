@@ -9,9 +9,11 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app import conversations as svc
+from app.agent import ALL_STATES
+from app.brands import ALL_LANGS
 from app.config import get_settings, now_ist
 from app.conversations import Deps
-from app.db import Conversation, Event, Message, Shipment, Tenant, TmsWrite, from_db_time, get_db
+from app.db import Conversation, Event, Message, Shipment, TmsWrite, from_db_time, get_db
 from app.deps import (
     SESSION_COOKIE,
     SESSION_MAX_AGE_S,
@@ -108,8 +110,7 @@ def list_conversations(state: str | None = None, reason: str | None = None, bran
 @router.get("/filters")
 def filters(db: Session = Depends(get_db)) -> dict[str, list[str]]:
     brands = sorted(b for b in db.scalars(select(Shipment.brand).distinct()) if b)
-    return {"brands": brands, "reasons": REASONS, "languages": ["en", "hinglish", "hi", "ta"],
-            "states": ["COLLECTING", "CONFIRMING", "RESOLVED", "CLOSED", "OPTED_OUT", "HANDOFF"]}
+    return {"brands": brands, "reasons": REASONS, "languages": list(ALL_LANGS), "states": list(ALL_STATES)}
 
 
 def _get_conv(db: Session, conversation_id: str) -> Conversation:
@@ -236,22 +237,3 @@ def simulate(body: Simulate, db: Session = Depends(get_db), deps: Deps = Depends
     conv, _ = svc.start_conversation(db, shipment, now_ist(), deps.settings)
     return {"conversation_id": conv.id, "awb": shipment.awb}
 
-
-class TenantIn(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
-    api_key: str = Field(min_length=8, max_length=200)
-    poll_enabled: bool = True
-
-
-@router.get("/tenants")
-def list_tenants(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
-    return [{"id": t.id, "name": t.name, "api_key": t.api_key[:8] + "…", "poll_enabled": t.poll_enabled}
-            for t in db.scalars(select(Tenant).order_by(Tenant.id))]
-
-
-@router.post("/tenants")
-def add_tenant(body: TenantIn, db: Session = Depends(get_db)) -> dict[str, Any]:
-    tenant = svc.get_or_create_tenant(db, body.api_key.strip(), body.name, body.poll_enabled)
-    tenant.poll_enabled = body.poll_enabled
-    db.commit()
-    return {"id": tenant.id, "name": tenant.name, "poll_enabled": tenant.poll_enabled}
