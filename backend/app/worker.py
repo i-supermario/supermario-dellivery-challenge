@@ -33,7 +33,7 @@ def poll_ndrs(db: Session, deps: svc.Deps) -> int:
                 shipment, new = svc.upsert_shipment(db, tenant, svc.sandbox_ndr(ndr, deps.settings))
                 db.commit()
                 if new:
-                    svc.start_conversation(db, shipment, now_ist(), deps.settings)
+                    svc.start_conversation(db, shipment, now_ist(), deps.settings, deps.phraser)
                     started += 1
                 if started >= MAX_NEW_CONVERSATIONS_PER_POLL:
                     return started
@@ -78,7 +78,7 @@ def run(stop: threading.Event) -> None:
                     if started:
                         log.info("ndr_poll", conversations_started=started)
                 retried = retry_writes(db, deps)
-                counts = svc.run_reminders(db, now_ist(), settings)
+                counts = svc.run_reminders(db, now_ist(), settings, deps.phraser)
                 if retried or any(counts.values()):
                     log.info("worker_tick", writes_retried=retried, **counts)
         except Exception:  # keep the loop alive; the next tick retries

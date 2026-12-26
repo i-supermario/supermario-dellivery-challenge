@@ -234,6 +234,6 @@ def simulate(body: Simulate, db: Session = Depends(get_db), deps: Deps = Depends
     tenant = svc.get_or_create_tenant(db, key, "default", poll_enabled=True)
     shipment, _ = svc.upsert_shipment(db, tenant, svc.sandbox_ndr(ndr, deps.settings))
     db.commit()
-    conv, _ = svc.start_conversation(db, shipment, now_ist(), deps.settings)
+    conv, _ = svc.start_conversation(db, shipment, now_ist(), deps.settings, deps.phraser)
     return {"conversation_id": conv.id, "awb": shipment.awb}
 

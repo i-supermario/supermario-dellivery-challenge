@@ -55,7 +55,7 @@ def start(req: StartRequest, db: Session = Depends(get_db), deps: Deps = Depends
         raise HTTPException(404, f"No NDR found for AWB {req.awb}")
     shipment, _ = upsert_shipment(db, tenant, ndr)
     db.commit()
-    conv, messages = start_conversation(db, shipment, now_ist(), deps.settings)
+    conv, messages = start_conversation(db, shipment, now_ist(), deps.settings, deps.phraser)
     return StartResponse(conversation_id=conv.id, messages=[MessageOut(text=m) for m in messages])
 
 

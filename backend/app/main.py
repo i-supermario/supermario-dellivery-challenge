@@ -73,7 +73,11 @@ def create_app() -> FastAPI:
 
     @app.get("/api/config", tags=["health"])
     def public_config() -> dict[str, object]:
-        return {"eval_hooks_enabled": s.eval_hooks_enabled, "llm_provider": s.llm_provider,
+        from app.deps import get_deps
+
+        deps = get_deps()  # what actually runs: rules alone when the LLM key is missing
+        return {"eval_hooks_enabled": s.eval_hooks_enabled, "llm_provider": deps.llm.name,
+                "reply_mode": "llm" if deps.phraser else "template",
                 "simulate_enabled": bool(s.tms_api_key), "ops_contact": s.ops_contact, "dev_tools": s.dev_tools}
 
     if s.eval_hooks_enabled:

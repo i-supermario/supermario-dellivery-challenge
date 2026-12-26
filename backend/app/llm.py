@@ -1,4 +1,5 @@
-"""LLM providers. The LLM only extracts structured facts (`Extraction`); code decides what to do.
+"""LLM providers. The LLM extracts structured facts (`Extraction`); code decides what to do.
+With REPLY_MODE=llm it also rewords the chosen reply (`complete()`, see phrasing.py), checked before sending.
 
 Providers:
 - RulesProvider: offline, rule-based (no external call, zero cost).
@@ -9,7 +10,7 @@ Both fall back to rules if the call fails. Add another provider by implementing 
 
 from dataclasses import dataclass
 from datetime import date
-from typing import Protocol
+from typing import Any, Protocol
 
 import httpx
 import structlog
@@ -151,11 +152,24 @@ class AnthropicProvider:
             parsed = resp.parsed_output
             if parsed is None:
                 raise ValueError(f"no parsed output (stop_reason={resp.stop_reason})")
-            tin, tout = resp.usage.input_tokens, resp.usage.output_tokens
-            cost = (tin * self.price_in + tout * self.price_out) / 1_000_000 * self.usd_to_inr
-            return parsed, Usage(tin, tout, cost, provider=self.name)
+            return parsed, self._usage(resp)
         except Exception as e:
             return _fallback(ctx, e)
+
+    def _usage(self, resp: Any) -> Usage:
+        tin, tout = resp.usage.input_tokens, resp.usage.output_tokens
+        cost = (tin * self.price_in + tout * self.price_out) / 1_000_000 * self.usd_to_inr
+        return Usage(tin, tout, cost, provider=self.name)
+
+    def complete(self, system: str, user: str) -> tuple[str, Usage]:
+        """Plain text out. Raises on failure: the caller falls back to the template."""
+        # The template is a good answer: one try of 6 s, no retry, so a slow LLM never stalls the customer.
+        resp = self.client.with_options(timeout=6.0, max_retries=0).messages.create(
+            model=self.model, max_tokens=2048, system=system, messages=[{"role": "user", "content": user}],
+            output_config={"effort": "low"},
+        )
+        text = "".join(b.text for b in resp.content if b.type == "text").strip()
+        return text, self._usage(resp)
 
 
 class OpenRouterProvider:
@@ -194,6 +208,20 @@ class OpenRouterProvider:
         except Exception as e:
             return _fallback(ctx, e)
 
+    def complete(self, system: str, user: str) -> tuple[str, Usage]:
+        """Plain text out. Raises on failure: the caller falls back to the template."""
+        resp = self.client.post("/chat/completions", timeout=6.0, json={
+            "model": self.model, "temperature": 0.3, "max_tokens": 512,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "provider": {"zdr": True},
+        })
+        resp.raise_for_status()
+        body = resp.json()
+        usage = body.get("usage") or {}
+        return (body["choices"][0]["message"]["content"] or "").strip(), Usage(
+            usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0),
+            float(usage.get("cost") or 0) * self.usd_to_inr, provider=self.name)
+
 
 ADDRESS_PARTS = ("line1", "landmark", "pincode")
 LONG_MESSAGE_WORDS = 12  # longer messages mix things ("why didn't he come today, I was home"): let the LLM read them
@@ -226,8 +254,11 @@ class RulesFirstProvider:
 
 
 def get_provider(settings: Settings) -> LLMProvider:
-    if settings.llm_provider == "anthropic":
+    """Rules first + an LLM by default; rules alone when no key is set (tests, CI, a fresh checkout)."""
+    if settings.llm_provider == "anthropic" and settings.anthropic_api_key:
         return RulesFirstProvider(AnthropicProvider(settings))
-    if settings.llm_provider == "openrouter":
+    if settings.llm_provider == "openrouter" and settings.openrouter_api_key:
         return RulesFirstProvider(OpenRouterProvider(settings))
+    if settings.llm_provider != "rules":
+        log.warning("llm_key_missing_using_rules", provider=settings.llm_provider)
     return RulesProvider()

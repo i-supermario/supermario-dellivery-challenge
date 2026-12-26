@@ -21,16 +21,20 @@ class Settings(BaseSettings):
     tms_max_attempts: int = 5
     tms_timeout_s: float = 10.0
 
-    # LLM: "rules" (no external call), "anthropic" or "openrouter" (open-weights models)
-    llm_provider: str = "rules"
+    # LLM: "rules" (no external call), "anthropic" or "openrouter" (open-weights models). Rules always read first;
+    # the LLM reads unclear turns and words replies. Without the provider's API key it runs on rules alone.
+    llm_provider: str = "anthropic"
     anthropic_api_key: str = ""
-    llm_model: str = "claude-opus-5-5"
+    llm_model: str = "claude-haiku-5-5"
     # Leave unset: the price follows LLM_MODEL (llm.CLAUDE_USD_PER_MTOK). Set both only for a model not in that table.
     llm_usd_per_mtok_in: float | None = None
     llm_usd_per_mtok_out: float | None = None
     openrouter_api_key: str = ""
     openrouter_model: str = "qwen/qwen3-235b-a22b-2507"
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    # "llm": the LLM rewords each reply, checked before sending (phrasing.py); needs an LLM provider.
+    # "template": the fixed template text only.
+    reply_mode: str = "llm"
     usd_to_inr: float = 92.85  # ECB reference rate 2026-12-23 (frankfurter.dev). Set USD_TO_INR to your card's rate.
 
     # Behaviour

@@ -16,7 +16,7 @@ import hashlib
 import json
 import sys
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -29,6 +29,7 @@ from app.config import IST, Settings, get_settings
 from app.db import Base, Event, Message, make_engine
 from app.llm import get_provider
 from app.logging_setup import configure_logging
+from app.phrasing import get_completer
 from app.tms import TmsClient
 from evals.fake_tms import FakeClock, FakeTMS
 from evals.quality import summarize as summarize_quality
@@ -83,7 +84,7 @@ def run_sample(sample: dict[str, Any], session_factory: Any, fake: FakeTMS, deps
     with session_factory() as db:
         tenant = svc.get_or_create_tenant(db, "eval-key", "eval")
         shipment, _ = svc.upsert_shipment(db, tenant, ndr)
-        conv, _ = svc.start_conversation(db, shipment, FROZEN_NOW, deps.settings)
+        conv, _ = svc.start_conversation(db, shipment, FROZEN_NOW, deps.settings, deps.phraser)
         now = FROZEN_NOW
         for turn in sample["customer_turns"]:
             now += timedelta(minutes=1)
@@ -91,7 +92,7 @@ def run_sample(sample: dict[str, Any], session_factory: Any, fake: FakeTMS, deps
         if not sample["customer_turns"]:
             for minutes in (deps.settings.reminder_after_min + 1,
                             deps.settings.reminder_after_min + deps.settings.handoff_after_min + 2):
-                svc.run_reminders(db, FROZEN_NOW + timedelta(minutes=minutes), deps.settings)
+                svc.run_reminders(db, FROZEN_NOW + timedelta(minutes=minutes), deps.settings, deps.phraser)
         db.refresh(conv)
         msgs = db.scalars(select(Message).where(Message.conversation_id == conv.id).order_by(Message.id)).all()
         events = db.scalars(select(Event).where(Event.shipment_id == shipment.id).order_by(Event.id)).all()
@@ -101,7 +102,9 @@ def run_sample(sample: dict[str, Any], session_factory: Any, fake: FakeTMS, deps
         return Run(sample=sample, today=FROZEN_NOW.date(), transcript=[(m.role, m.text) for m in msgs],
                    writes=fake.writes_for(ndr["awb"]), final_state=conv.state, events=ev, reminders=reminders,
                    cost_inr=conv.llm_cost_inr, tokens_in=conv.llm_tokens_in, tokens_out=conv.llm_tokens_out,
-                   llm_calls=llm_calls, fallbacks=fallbacks)
+                   llm_calls=llm_calls, fallbacks=fallbacks,
+                   wording=[d["result"] + (f": {d['reason']}" if d.get("reason") else "")
+                            for d in (e.detail or {} for e in events if e.type == "reply_worded")])
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -115,14 +118,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--unseen", nargs="?", const="1", default=None, metavar="BATCH",
                     help="run only an unseen batch: 1 = evals/unseen_cases.jsonl (fixes were tuned on it), "
                          "2 = evals/unseen_cases_2.jsonl (fresh). A baseline, not a gate: never tune on the newest batch")
+    ap.add_argument("--reply-mode", default="llm", choices=["llm", "template"],
+                    help="llm: the LLM rewords replies (only with an LLM provider); template: fixed text")
     ap.add_argument("--min-pass", type=float, default=0.0, help="exit 1 if the pass rate is below this")
     ap.add_argument("-v", "--verbose", action="store_true", help="print transcripts of failures")
     ap.add_argument("--no-report", action="store_true")
     args = ap.parse_args(argv)
     configure_logging("ERROR", json_logs=False)
 
-    settings = Settings(llm_provider=args.provider, database_url="sqlite://", opt_out_scope="shipment",
-                        reminder_after_min=30, handoff_after_min=60)
+    settings = Settings(llm_provider=args.provider, reply_mode=args.reply_mode, database_url="sqlite://",
+                        opt_out_scope="shipment", reminder_after_min=30, handoff_after_min=60)
     engine = make_engine("sqlite://")
     Base.metadata.create_all(engine)
     session_factory = sessionmaker(bind=engine, expire_on_commit=False)
@@ -130,7 +135,8 @@ def main(argv: list[str] | None = None) -> int:
     clock = FakeClock()
     tms = TmsClient("http://fake-tms", rate_per_min=30, max_attempts=5, transport=fake.transport,
                     sleep=clock.sleep, clock=clock)
-    deps = svc.Deps(tms=tms, llm=get_provider(settings), settings=settings)
+    llm = get_provider(settings)
+    deps = svc.Deps(tms=tms, llm=llm, settings=settings, phraser=get_completer(settings, llm))
 
     unseen_file = HERE / ("unseen_cases.jsonl" if args.unseen == "1" else f"unseen_cases_{args.unseen}.jsonl")
     samples = read_jsonl(unseen_file) if args.unseen else load_samples(args.extra, args.variants)
@@ -222,6 +228,8 @@ def build_report(results: list[tuple[Run, Score]], args: argparse.Namespace, ela
         f"**LLM use:** {calls} of {turns} customer turns ({calls / max(turns, 1):.0%}) went to the LLM; "
         f"{fallbacks} failed and fell back to the rules. By language: "
         + ", ".join(f"{lang} {by_lang_calls[lang]}/{by_lang_turns[lang]}" for lang in langs) + ".",
+        "**Reply wording:** " + (", ".join(f"{k} {v}" for k, v in Counter(
+            w for run, _ in results for w in run.wording).most_common()) or "templates only (no LLM)") + ".",
         f"**TMS traffic:** {dict(fake.requests)}; writes applied: {len(fake.applied)}; "
         f"simulated wait (backoff + rate limit at 30/min): {simulated_wait_s:.0f}s",
     ]

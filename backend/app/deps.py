@@ -9,6 +9,7 @@ from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from app.config import get_settings
 from app.conversations import Deps
 from app.llm import get_provider
+from app.phrasing import get_completer
 from app.tms import get_tms
 
 SESSION_COOKIE = "ndr_session"
@@ -18,7 +19,8 @@ SESSION_MAX_AGE_S = 12 * 3600
 @lru_cache
 def get_deps() -> Deps:
     settings = get_settings()
-    return Deps(tms=get_tms(), llm=get_provider(settings), settings=settings)
+    llm = get_provider(settings)
+    return Deps(tms=get_tms(), llm=llm, settings=settings, phraser=get_completer(settings, llm))
 
 
 def _serializer() -> URLSafeTimedSerializer:

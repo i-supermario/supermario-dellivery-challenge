@@ -1,7 +1,8 @@
 """Conversation service: the glue between the database, the agent, the LLM and the TMS.
 
 One customer message goes: guards -> mask PII -> extract (LLM or rules) -> agent.decide -> (queue + send TMS
-write) -> replies from templates. Everything is recorded in messages + the shipment timeline.
+write) -> replies from templates, reworded by the LLM and checked when REPLY_MODE=llm (phrasing.py). Everything is
+recorded in messages + the shipment timeline.
 """
 
 import uuid
@@ -26,7 +27,9 @@ from app.nlu import (
     is_abuse,
     is_discount_request,
     is_opt_out,
+    looks_like_address,
 )
+from app.phrasing import Completer, Facts, phrase
 from app.privacy import mask
 from app.templates import SLOT_NAMES, format_date, render
 from app.tms import TmsClient, TmsError
@@ -42,6 +45,7 @@ class Deps:
     tms: TmsClient
     llm: LLMProvider
     settings: Settings
+    phraser: Completer | None = None  # None: template text only
 
 
 # ---------------------------------------------------------------------------
@@ -121,6 +125,23 @@ def _set_state(db: Session, conv: Conversation, new_state: str) -> None:
         conv.state = new_state
 
 
+def _word(db: Session, conv: Conversation, key: str, reference: str, lang: str, customer_text: str | None,
+          phraser: Completer | None, settings: Settings, keep: tuple[str, ...] = ()) -> str:
+    """The reply to send: the template, or the LLM's checked rewording of it (phrasing.py)."""
+    s = conv.shipment
+    if phraser is None:
+        return reference
+    facts = Facts(s.brand, s.cod_amount, s.reason_code, settings.ops_contact)
+    text, usage, detail = phrase(phraser, key, reference, lang, customer_text, get_brand_config(s.brand).tone, facts,
+                                 private=(s.customer_name or "").split(), keep=keep)
+    if usage:
+        conv.llm_tokens_in += usage.tokens_in
+        conv.llm_tokens_out += usage.tokens_out
+        conv.llm_cost_inr += usage.cost_inr
+    add_event(db, s.id, "reply_worded", detail, conv.id)
+    return text
+
+
 # ---------------------------------------------------------------------------
 # Ingest + start
 # ---------------------------------------------------------------------------
@@ -162,7 +183,8 @@ def latest_conversation(db: Session, shipment: Shipment) -> Conversation | None:
                      .order_by(Conversation.created_at.desc()).limit(1))
 
 
-def start_conversation(db: Session, shipment: Shipment, now: datetime, settings: Settings) -> tuple[Conversation, list[str]]:
+def start_conversation(db: Session, shipment: Shipment, now: datetime, settings: Settings,
+                       phraser: Completer | None = None) -> tuple[Conversation, list[str]]:
     """Open (or return the open) conversation for an NDR and send the opening message."""
     existing = latest_conversation(db, shipment)
     if existing and existing.state in (*agent.ACTIVE_STATES, agent.HANDOFF, agent.OPTED_OUT):
@@ -185,7 +207,7 @@ def start_conversation(db: Session, shipment: Shipment, now: datetime, settings:
     first_name = (shipment.customer_name or "").split(" ")[0] or "there"
     greeting = render(f"greet_{brand.tone}", lang, name=first_name, brand=shipment.brand)
     question = render_reply(agent.opening_question(_ctx(shipment, now)), lang)
-    text = f"{greeting} {question}"
+    text = _word(db, conv, "opener", f"{greeting} {question}", lang, "", phraser, settings, keep=(shipment.brand,))
     send(db, conv, text, now, settings)
     db.commit()
     return conv, [text]
@@ -254,6 +276,7 @@ def handle_customer_message(db: Session, conv_id: str, text: str, now: datetime,
         conv.language = detect_language(text, conv.language)
     lang = _lang(conv)
 
+    prev_action = (conv.pending or {}).get("action")
     step = agent.decide(conv.state, conv.pending or {}, conv.unclear_count, extraction, text, ctx)
     conv.pending = step.pending
     conv.unclear_count = step.unclear_count
@@ -263,7 +286,11 @@ def handle_customer_message(db: Session, conv_id: str, text: str, now: datetime,
         add_event(db, shipment.id, "handoff", {"reason": step.attention}, conv.id)
     _set_state(db, conv, step.state)
 
-    replies = [render_reply(r, lang) for r in step.replies]
+    # No addresses in third-party AI logs: address turns are never reworded.
+    address_turn = "address" in (prev_action, step.pending.get("action")) or looks_like_address(text)
+    customer_text = None if address_turn else mask(text, [shipment.customer_name] if shipment.customer_name else [])
+    replies = [_word(db, conv, r.key, render_reply(r, lang), lang, customer_text, deps.phraser, deps.settings)
+               for r in step.replies]
     if step.action:
         replies = _perform_action(db, conv, step, replies, lang, now, deps)
 
@@ -333,7 +360,7 @@ def resolve_attention(db: Session, conv: Conversation, user: str) -> None:
 # ---------------------------------------------------------------------------
 # Background jobs
 # ---------------------------------------------------------------------------
-def run_reminders(db: Session, now: datetime, settings: Settings) -> dict[str, int]:
+def run_reminders(db: Session, now: datetime, settings: Settings, phraser: Completer | None = None) -> dict[str, int]:
     """One reminder after silence, then hand off to the ops desk. Never messages opted-out customers."""
     remind_before = to_db_time(now - timedelta(minutes=settings.reminder_after_min))
     handoff_before = to_db_time(now - timedelta(minutes=settings.handoff_after_min))
@@ -348,6 +375,7 @@ def run_reminders(db: Session, now: datetime, settings: Settings) -> dict[str, i
         if conv.reminder_sent_at is None and conv.last_agent_at <= remind_before:
             question = agent.current_question(conv.state, conv.pending or {}, _ctx(conv.shipment, now))
             text = render_reply(Reply("reminder", {"brand": conv.shipment.brand, "question": question}), _lang(conv))
+            text = _word(db, conv, "reminder", text, _lang(conv), "", phraser, settings, keep=(conv.shipment.brand,))
             if send(db, conv, text, now, settings):
                 conv.reminder_sent_at = to_db_time(now)
                 add_event(db, conv.shipment_id, "reminder_sent", {}, conv.id)

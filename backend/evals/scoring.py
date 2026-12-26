@@ -28,6 +28,7 @@ class Run:
     tokens_out: int
     llm_calls: int = 0  # customer turns the LLM was asked to read (including failed calls)
     fallbacks: int = 0  # of those, calls that failed and were answered by the rules
+    wording: list[str] = field(default_factory=list)  # per reply: "llm", "template" or "fallback: <reason>"
 
 
 @dataclass
