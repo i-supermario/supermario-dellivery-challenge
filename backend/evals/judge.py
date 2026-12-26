@@ -26,6 +26,7 @@ def judge(runs: list[Run], n: int, api_key: str) -> dict[str, Any]:
     chats = [r for r in runs if r.sample.get("customer_turns")]
     picked = chats[:: max(len(chats) // max(n, 1), 1)][:n]
     scored: list[tuple[int, str, str]] = []
+    by_lang: dict[str, list[int]] = {}
     for run in picked:
         chat = "\n".join(f"{role.upper()}: {text}" for role, text in run.transcript)
         resp = client.messages.create(model=JUDGE_MODEL, max_tokens=300, messages=[{"role": "user", "content": PROMPT + chat}])
@@ -34,14 +35,18 @@ def judge(runs: list[Run], n: int, api_key: str) -> dict[str, Any]:
         try:
             verdict = json.loads(found.group(0)) if found else {}
             scored.append((int(verdict["score"]), str(verdict.get("why", "")), run.sample["conversation_id"]))
+            by_lang.setdefault(run.sample["language"], []).append(int(verdict["score"]))
         except (ValueError, KeyError, TypeError):
             continue  # unparseable verdict: left out of the average, counted below
     avg = sum(s for s, _, _ in scored) / len(scored) if scored else 0.0
-    return {"judged": len(scored), "asked": len(picked), "avg": avg, "lowest": sorted(scored)[:3]}
+    langs = {lang: sum(v) / len(v) for lang, v in sorted(by_lang.items())}
+    return {"judged": len(scored), "asked": len(picked), "avg": avg, "by_lang": langs, "lowest": sorted(scored)[:3]}
 
 
 def markdown(result: dict[str, Any]) -> str:
     lines = [f"**Naturalness (judge {JUDGE_MODEL}):** {result['avg']:.2f}/5 over {result['judged']} of "
              f"{result['asked']} transcripts."]
+    if result.get("by_lang"):
+        lines.append("By language: " + ", ".join(f"{k} {v:.2f}" for k, v in result["by_lang"].items()))
     lines += [f"- {cid}: {score}/5, {why}" for score, why, cid in result["lowest"]]
     return "\n".join(lines)

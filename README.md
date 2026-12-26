@@ -165,11 +165,11 @@ Frozen clock, fake TMS. Production runs rules-first + Claude Haiku 5.5: the rule
 | Plus 1,475 generated variants (recombined, one piece per message, rephrased, no punctuation, 4 languages) | **1,495 / 1,495** | **1,495 / 1,495** |
 | Unseen batch 2: 40 fresh cases, run once before any fix | 29 / 40 at first run, **38 / 40** now | 33 / 40 at first run, **40 / 40** now |
 
-Honest caveat: the rules were built while looking at the samples, and batch 2 has since informed fixes too, so the "first run" numbers are the best guess for hidden conversations. Naturalness (Claude Sonnet as judge, 1-5): 3.60 on batch 2.
+Honest caveat: the rules were built while looking at the samples, and batch 2 has since informed fixes too, so the "first run" numbers are the best guess for hidden conversations. Naturalness with Haiku rewording (Claude Sonnet as judge, 1-5): 3.41 on the samples (en 3.45, hinglish 3.40, hi 3.31, ta 3.50), 3.48 on batch 2. Judge it with `--judge N`, per language with `--lang hi,ta`.
 
 **₹ per rescued shipment** (measured, Rs 92.85/USD):
 - Rules only: **₹0**.
-- Rules-first + Haiku: **₹0.07** on the samples (₹0.12 on the harder unseen batch). About 4% of sample turns reach the LLM.
+- Rules-first + Haiku: **₹0.07** on the samples (₹0.10 on the harder unseen batch). About 4% of sample turns reach the LLM.
 - The ops console's metrics page shows the live figure.
 
 ## Known limitations

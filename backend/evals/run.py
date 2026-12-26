@@ -125,6 +125,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="llm: the LLM rewords replies (only with an LLM provider); template: fixed text")
     ap.add_argument("--judge", type=int, default=0, metavar="N",
                     help="rate N transcripts' naturalness with an LLM judge (needs ANTHROPIC_API_KEY)")
+    ap.add_argument("--lang", help="only conversations in these languages, e.g. hi,ta")
     ap.add_argument("--min-pass", type=float, default=0.0, help="exit 1 if the pass rate is below this")
     ap.add_argument("-v", "--verbose", action="store_true", help="print transcripts of failures")
     ap.add_argument("--no-report", action="store_true")
@@ -150,6 +151,9 @@ def main(argv: list[str] | None = None) -> int:
         samples = [s for s in samples if s["conversation_id"] in wanted]
     elif args.split != "all":
         samples = [s for s in samples if split_of(s["conversation_id"]) == args.split]
+
+    if args.lang:
+        samples = [s for s in samples if s["language"] in args.lang.split(",")]
 
     started = time.time()
     results: list[tuple[Run, Score]] = []
