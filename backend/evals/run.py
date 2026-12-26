@@ -107,7 +107,7 @@ def run_sample(sample: dict[str, Any], session_factory: Any, fake: FakeTMS, deps
                    cost_inr=conv.llm_cost_inr, tokens_in=conv.llm_tokens_in, tokens_out=conv.llm_tokens_out,
                    llm_calls=llm_calls, fallbacks=fallbacks,
                    wording=[d["result"] + (f": {d['reason']}" if d.get("reason") else "") for d in worded],
-                   reply_keys=[d.get("key", "") for d in worded])
+                   reply_keys=[(e.detail or {}).get("key") or "?" for e in events if e.type == "msg_out"])
 
 
 def main(argv: list[str] | None = None) -> int:

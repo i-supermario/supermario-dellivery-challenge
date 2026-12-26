@@ -26,3 +26,18 @@ def test_measure_counts_stalls_repeats_and_ignored_questions() -> None:
     assert m["replies"] == 3 and m["unclear"] == 1
     assert m["questions"] == 1 and m["questions_ignored"] == 1
     assert m["verbatim_repeats"] == 1
+
+
+def test_measure_reads_worded_replies_by_their_template_key() -> None:
+    run = _run([("agent", "Hi! When should we come?"), ("customer", "why so late?"),
+                ("agent", "Sorry about that. Which day suits you, Tue or Wed?"),
+                ("customer", "hmm"), ("agent", "Which day works best for you: Tue or Wed?")])
+    run.reply_keys = ["opener", "ask_day", "ask_day"]
+    run.wording = ["llm", "llm", "fallback: added a day"]
+    m = measure(run)
+    assert m["keys"] == ["ask_day", "ask_day"]
+    assert m["reasked"] == 1 and m["repeats"] == 1 and m["verbatim_repeats"] == 0
+    assert m["questions_ignored"] == 1
+    assert m["llm_worded"] == 2 and m["fallbacks"] == 1
+    run.reply_keys = ["opener"]  # timeline doesn't line up with the transcript: fall back to text matching
+    assert measure(run)["keys"] == ["?", "?"]

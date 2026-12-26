@@ -79,14 +79,17 @@ def customer_opted_out(db: Session, shipment: Shipment, settings: Settings) -> b
                                                Shipment.opted_out.is_(True)).limit(1)) is not None
 
 
-def send(db: Session, conv: Conversation, text: str, now: datetime, settings: Settings, role: str = "agent") -> bool:
-    """The only way a message reaches a customer. Refuses opted-out customers, always."""
+def send(db: Session, conv: Conversation, text: str, now: datetime, settings: Settings, role: str = "agent",
+         key: str | None = None) -> bool:
+    """The only way a message reaches a customer. Refuses opted-out customers, always.
+    key = the template the message came from, kept on the timeline so evals and metrics can read
+    LLM-worded replies by meaning, not by text."""
     if customer_opted_out(db, conv.shipment, settings):
         add_event(db, conv.shipment_id, "send_blocked_opted_out", {"role": role}, conv.id)
         return False
     db.add(Message(conversation_id=conv.id, role=role, text=text, created_at=to_db_time(now)))
     conv.last_agent_at = to_db_time(now)
-    add_event(db, conv.shipment_id, "msg_out", {"role": role}, conv.id)
+    add_event(db, conv.shipment_id, "msg_out", {"role": role, **({"key": key} if key else {})}, conv.id)
     return True
 
 
@@ -210,7 +213,7 @@ def start_conversation(db: Session, shipment: Shipment, now: datetime, settings:
     question = render_reply(agent.opening_question(_ctx(shipment, now)), lang)
     text = _word(db, conv, "opener", f"{greeting} {question}", lang, "", phraser, settings, keep=(shipment.brand,),
                  today=now.date())
-    send(db, conv, text, now, settings)
+    send(db, conv, text, now, settings, key="opener")
     db.commit()
     return conv, [text]
 
@@ -292,12 +295,12 @@ def handle_customer_message(db: Session, conv_id: str, text: str, now: datetime,
     address_turn = "address" in (prev_action, step.pending.get("action")) or looks_like_address(text)
     customer_text = None if address_turn else mask(text, [shipment.customer_name] if shipment.customer_name else [])
     earlier = _agent_messages(db, conv)
-    replies = [_word(db, conv, r.key, render_reply(r, lang), lang, customer_text, deps.phraser, deps.settings,
-                     earlier=earlier, today=now.date()) for r in step.replies]
+    replies = [(r.key, _word(db, conv, r.key, render_reply(r, lang), lang, customer_text, deps.phraser, deps.settings,
+                             earlier=earlier, today=now.date())) for r in step.replies]
     if step.action:
         replies = _perform_action(db, conv, step, replies, lang, now, deps, customer_text, earlier)
 
-    sent = [r for r in replies if send(db, conv, r, now, deps.settings)]
+    sent = [text for key, text in replies if send(db, conv, text, now, deps.settings, key=key)]
     if step.action and step.action[0] == "opt_out":
         shipment.opted_out = True  # after the single confirmation message
     db.commit()
@@ -310,9 +313,10 @@ def _agent_messages(db: Session, conv: Conversation) -> list[str]:
                                     .order_by(Message.id.desc()).limit(3)).all()))
 
 
-def _perform_action(db: Session, conv: Conversation, step: agent.Step, replies: list[str], lang: str,
+def _perform_action(db: Session, conv: Conversation, step: agent.Step, replies: list[tuple[str, str]], lang: str,
                     now: datetime, deps: Deps, customer_text: str | None = None,
-                    earlier: Sequence[str] = ()) -> list[str]:
+                    earlier: Sequence[str] = ()) -> list[tuple[str, str]]:
+    """(template key, text) replies after the action: the done message, or pending / failed."""
     assert step.action
     action, payload = step.action
     shipment = conv.shipment
@@ -329,12 +333,12 @@ def _perform_action(db: Session, conv: Conversation, step: agent.Step, replies: 
         return replies
     if status == "done":
         done = agent.done_reply(action, payload)
-        return [_word(db, conv, done.key, render_reply(done, lang), lang, customer_text, deps.phraser, deps.settings,
-                      earlier=earlier, today=now.date())]
+        return [(done.key, _word(db, conv, done.key, render_reply(done, lang), lang, customer_text, deps.phraser,
+                                 deps.settings, earlier=earlier, today=now.date()))]
     if status == "pending":
-        return [render_reply(Reply("write_pending"), lang)]
+        return [("write_pending", render_reply(Reply("write_pending"), lang))]
     _set_state(db, conv, agent.HANDOFF)
-    return [render_reply(Reply("write_failed", {"ops": deps.settings.ops_contact}), lang)]
+    return [("write_failed", render_reply(Reply("write_failed", {"ops": deps.settings.ops_contact}), lang))]
 
 
 # ---------------------------------------------------------------------------
@@ -389,7 +393,7 @@ def run_reminders(db: Session, now: datetime, settings: Settings, phraser: Phras
             text = render_reply(Reply("reminder", {"brand": conv.shipment.brand, "question": question}), _lang(conv))
             text = _word(db, conv, "reminder", text, _lang(conv), "", phraser, settings, keep=(conv.shipment.brand,),
                          earlier=_agent_messages(db, conv), today=now.date())
-            if send(db, conv, text, now, settings):
+            if send(db, conv, text, now, settings, key="reminder"):
                 conv.reminder_sent_at = to_db_time(now)
                 add_event(db, conv.shipment_id, "reminder_sent", {}, conv.id)
                 counts["reminded"] += 1
@@ -411,9 +415,11 @@ def notify_write_result(db: Session, write: TmsWrite, now: datetime, settings: S
         return
     lang = _lang(conv)
     if write.status == "done":
-        send(db, conv, render_reply(agent.done_reply(write.action, write.payload), lang), now, settings)
+        done = agent.done_reply(write.action, write.payload)
+        send(db, conv, render_reply(done, lang), now, settings, key=done.key)
     elif write.status == "failed":
         _set_state(db, conv, agent.HANDOFF)
-        send(db, conv, render_reply(Reply("write_failed", {"ops": settings.ops_contact}), lang), now, settings)
+        send(db, conv, render_reply(Reply("write_failed", {"ops": settings.ops_contact}), lang), now, settings,
+             key="write_failed")
     db.commit()
 

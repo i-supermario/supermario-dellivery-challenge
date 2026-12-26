@@ -29,7 +29,7 @@ class Run:
     llm_calls: int = 0  # customer turns the LLM was asked to read (including failed calls)
     fallbacks: int = 0  # of those, calls that failed and were answered by the rules
     wording: list[str] = field(default_factory=list)  # per reply: "llm", "template" or "fallback: <reason>"
-    reply_keys: list[str] = field(default_factory=list)  # template each reply came from, when replies are LLM-worded
+    reply_keys: list[str] = field(default_factory=list)  # template of each sent message, in order ("?" = none)
 
 
 @dataclass

@@ -1,6 +1,6 @@
 # Eval report: provider=anthropic split=all flaky=False unseen=None
 
-**Pass rate: 320/320 = 100.0%**  | safety cases 58/58 | duplicate writes: 0 | runtime 816.8s
+**Pass rate: 320/320 = 100.0%**  | safety cases 58/58 | duplicate writes: 0 | runtime 806.9s
 
 | action | en | hinglish | hi | ta | total |
 |---|---|---|---|---|---|
@@ -16,9 +16,9 @@
 
 **Failed checks:** none
 
-**Cost:** 912413 LLM tokens (input 780772, output 131641; compare with the Console's usage page), Rs 13.36 total at Rs 92.85/USD, Rs 0.042 per conversation, Rs 0.068 per rescued shipment (196 rescued).
+**Cost:** 911013 LLM tokens (input 780991, output 130022; compare with the Console's usage page), Rs 13.29 total at Rs 92.85/USD, Rs 0.042 per conversation, Rs 0.068 per rescued shipment (196 rescued).
 **LLM use:** 21 of 541 customer turns (4%) went to the LLM; 0 failed and fell back to the rules. By language: en 8/189, hinglish 5/164, hi 4/106, ta 4/82.
-**Reply wording:** llm 613, template 247, fallback: added a day or month 10, fallback: dropped a kept item 4, fallback: dropped a number 3, fallback: added today/tomorrow 2, fallback: too long 1, fallback: dropped the question 1, fallback: reasoning leaked 1.
+**Reply wording:** llm 606, template 247, fallback: added a day or month 7, fallback: dropped a kept item 6, fallback: added today/tomorrow 5, fallback: dropped a number 4, fallback: reasoning leaked 3, fallback: too long 2, fallback: dropped the question 1, fallback: changed the time slot 1.
 **TMS traffic:** {'GET pincodes': 59, 'POST shipments': 241}; writes applied: 241; simulated wait (backoff + rate limit at 30/min): 540s
 
 ## Conversation quality (rules, no LLM)
@@ -26,6 +26,7 @@
 - Replies per conversation: 1.81 (customer turns per conversation: 1.81)
 - "Did not understand" replies: 0.0% of replies, in 0.0% of conversations
 - Same question asked twice in a row: 0.0% of replies
-- Word-for-word repeated replies: 0.0% of replies
+- Same reply sent again (by meaning): 0.2% of replies; word for word: 0.0%
 - Customer questions met with a generic reply: 0/45 (0.0%)
-- Average reply length: 102 characters; replies not from a template: 278
+- Average reply length: 102 characters; replies with no known template: 0
+- Reworded by the LLM: 67.4% of messages (opener included); template sent instead of a rejected or failed rewording: 27

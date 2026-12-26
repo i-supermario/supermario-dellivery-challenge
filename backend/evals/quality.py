@@ -33,17 +33,22 @@ def template_key(text: str) -> str:
 
 
 def measure(run: Run) -> dict[str, Any]:
-    """Quality counts for one conversation. Replies = agent messages after the first customer message."""
+    """Quality counts for one conversation. Replies = agent messages after the first customer message.
+
+    Each message's template comes from the timeline (run.reply_keys), so LLM-worded replies count by what
+    they mean. Matching the text against the templates is the fallback for transcripts without it."""
     replies: list[tuple[str, str]] = []  # (key, text)
     questions = ignored = 0
     last_customer: str | None = None
+    sent = [t for r, t in run.transcript if r != "customer"]
+    keys_by_order = iter(run.reply_keys if len(run.reply_keys) == len(sent) else [template_key(t) for t in sent])
     for role, text in run.transcript:
         if role == "customer":
             last_customer = text
             continue
+        key = next(keys_by_order)
         if last_customer is None:
             continue  # greeting
-        key = template_key(text)
         if _QUESTION.search(last_customer):
             questions += 1
             ignored += key in _GENERIC
@@ -57,17 +62,22 @@ def measure(run: Run) -> dict[str, Any]:
         "unclear": keys.count("unclear"),
         "reasked": sum(a == b and a.startswith("ask_") for a, b in zip(keys, keys[1:], strict=False)),
         "verbatim_repeats": len(texts) - len(set(texts)),
+        "repeats": len(keys) - len(set(keys)),  # same reply by meaning, however it was worded
         "questions": questions,
         "questions_ignored": ignored,
         "chars": sum(len(t) for t in texts),
         "keys": keys,
+        "llm_worded": sum(w == "llm" for w in run.wording),
+        "worded": len(run.wording),
+        "fallbacks": sum(w.startswith("fallback") for w in run.wording),  # checker said no, or the LLM failed
     }
 
 
 def summarize(runs: list[Run]) -> tuple[dict[str, Any], list[str]]:
     ms = [measure(r) for r in runs if r.sample["customer_turns"]]
     tot = {k: sum(m[k] for m in ms) for k in ("replies", "customer_turns", "unclear", "reasked", "verbatim_repeats",
-                                               "questions", "questions_ignored", "chars")}
+                                               "repeats", "questions", "questions_ignored", "chars", "llm_worded",
+                                               "worded", "fallbacks")}
     convs = max(len(ms), 1)
     replies = max(tot["replies"], 1)
     summary = {
@@ -77,10 +87,13 @@ def summarize(runs: list[Run]) -> tuple[dict[str, Any], list[str]]:
         "convs_with_unclear": sum(m["unclear"] > 0 for m in ms) / convs,
         "reask_rate": tot["reasked"] / replies,
         "verbatim_repeat_rate": tot["verbatim_repeats"] / replies,
+        "repeat_rate": tot["repeats"] / replies,
         "questions": tot["questions"],
         "questions_ignored_rate": tot["questions_ignored"] / max(tot["questions"], 1),
         "avg_reply_chars": tot["chars"] / replies,
-        "untemplated_replies": sum(m["keys"].count("?") for m in ms),
+        "unknown_replies": sum(m["keys"].count("?") for m in ms),
+        "llm_worded_rate": tot["llm_worded"] / max(tot["worded"], 1),
+        "fallbacks": tot["fallbacks"],
     }
     s = summary
     lines = [
@@ -91,10 +104,14 @@ def summarize(runs: list[Run]) -> tuple[dict[str, Any], list[str]]:
         f"(customer turns per conversation: {tot['customer_turns'] / convs:.2f})",
         f"- \"Did not understand\" replies: {s['unclear_rate']:.1%} of replies, in {s['convs_with_unclear']:.1%} of conversations",
         f"- Same question asked twice in a row: {s['reask_rate']:.1%} of replies",
-        f"- Word-for-word repeated replies: {s['verbatim_repeat_rate']:.1%} of replies",
+        f"- Same reply sent again (by meaning): {s['repeat_rate']:.1%} of replies; word for word: "
+        f"{s['verbatim_repeat_rate']:.1%}",
         f"- Customer questions met with a generic reply: {tot['questions_ignored']}/{tot['questions']} "
         f"({s['questions_ignored_rate']:.1%})",
-        f"- Average reply length: {s['avg_reply_chars']:.0f} characters; replies not from a template: "
-        f"{s['untemplated_replies']}",
+        f"- Average reply length: {s['avg_reply_chars']:.0f} characters; replies with no known template: "
+        f"{s['unknown_replies']}",
     ]
+    if tot["worded"]:
+        lines.append(f"- Reworded by the LLM: {s['llm_worded_rate']:.1%} of messages (opener included); template sent "
+                     f"instead of a rejected or failed rewording: {s['fallbacks']}")
     return summary, lines
