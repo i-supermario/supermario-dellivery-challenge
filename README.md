@@ -156,7 +156,7 @@ Per-brand tone, allowed actions and languages: defaults in [backend/app/brands.p
 
 ## Eval results
 
-Frozen clock, fake TMS. Production runs rules-first + Claude Haiku 5.5: the rules answer most turns, and the LLM only sees unclear or off-topic ones (never an address). Reports are in [backend/evals/reports](backend/evals/reports).
+Frozen clock, fake TMS. Production runs rules-first + Claude Haiku 5.5: the rules answer most turns, and the LLM only sees unclear or off-topic ones (never an address). The production run's report (accuracy per action and language, ₹ per rescue) is [backend/evals/reports/latest_anthropic.md](backend/evals/reports/latest_anthropic.md). The rules-only column reruns in about a second with `uv run python -m evals.run --extra`, and CI checks it on every push.
 
 | Run | Rules only | Rules-first + Haiku |
 |---|---|---|
