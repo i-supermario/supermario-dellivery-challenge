@@ -118,7 +118,7 @@ def main() -> int:
         if sc["name"] == "opt-out":
             ok = ok and replies_per_turn[-1] == []  # nothing after STOP
         if sc["name"] == "no-promise":
-            ok = ok and "not able" in " ".join(replies_per_turn[0])
+            ok = ok and "can't offer a refund or discount" in " ".join(replies_per_turn[0])  # templates.no_promise
         print(f"  RESULT: {'PASS' if ok else 'FAIL'}")
         failures += not ok
         time.sleep(4)  # stay well under the sandbox rate limit
