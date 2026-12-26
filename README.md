@@ -175,7 +175,7 @@ Honest caveat: the rules were built while looking at the samples, and batch 2 ha
 ## Known limitations
 
 - Hidden conversations will score lower than the tuned evals (see the first-run numbers above).
-- Hindi and Tamil lines were reviewed by an LLM (`evals.review_templates`), not yet by a native speaker.
+- Hindi and Tamil lines were reviewed by an LLM (Claude Opus), not yet by a native speaker.
 - The address read-back uses the city from the NDR, because the TMS pincode endpoint returns no city.
 - The rate limiter lives in memory, per process. Move it to Redis or Postgres if the API runs as more than one replica.
 - No outbound voice call: silent customers get one reminder, then go to the ops desk.
@@ -184,7 +184,7 @@ Honest caveat: the rules were built while looking at the samples, and batch 2 ha
 
 ```
 backend/app/        FastAPI app: tms.py, writeback.py, agent.py, nlu.py, llm.py, templates.py, conversations.py, worker.py, routes_*.py
-backend/evals/      eval harness: run.py, fake_tms.py, scoring.py, extra_cases.jsonl, variants.py, data/, reports/
+backend/evals/      eval harness: run.py, fake_tms.py, scoring.py, quality.py, judge.py, extra_cases.jsonl, unseen_cases_2.jsonl, variants.py, data/, reports/
 backend/tests/      pytest suite
 backend/scripts/    smoke.py (live check against the real sandbox)
 backend/migrations/ Alembic

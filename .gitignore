@@ -31,5 +31,11 @@ walkthrough-script.md
 CLAUDE.md
 STATUS.md
 
-# eval reports: the .md files are the record
-backend/evals/reports/*.json
+# eval reports: only the four the README cites are tracked; other runs and one-off tools stay local
+backend/evals/reports/*
+!backend/evals/reports/latest_rules.md
+!backend/evals/reports/latest_anthropic.md
+!backend/evals/reports/latest_rules_unseen2.md
+!backend/evals/reports/latest_anthropic_unseen2.md
+backend/evals/review_templates.py
+backend/evals/unseen_cases.jsonl

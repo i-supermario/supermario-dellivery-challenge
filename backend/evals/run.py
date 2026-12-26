@@ -118,9 +118,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--only", help="comma-separated conversation ids")
     ap.add_argument("--extra", action="store_true", help="include evals/extra_cases.jsonl")
     ap.add_argument("--variants", action="store_true", help="include generated variants (evals/variants.py)")
-    ap.add_argument("--unseen", nargs="?", const="1", default=None, metavar="BATCH",
-                    help="run only an unseen batch: 1 = evals/unseen_cases.jsonl (fixes were tuned on it), "
-                         "2 = evals/unseen_cases_2.jsonl (fresh). A baseline, not a gate: never tune on the newest batch")
+    ap.add_argument("--unseen", nargs="?", const="2", default=None, metavar="BATCH",
+                    help="run only an unseen batch: 2 (default) = evals/unseen_cases_2.jsonl, "
+                         "1 = evals/unseen_cases.jsonl (local only; fixes were tuned on it). A baseline, not a gate: never tune on the newest batch")
     ap.add_argument("--reply-mode", default="llm", choices=["llm", "template"],
                     help="llm: the LLM rewords replies (only with an LLM provider); template: fixed text")
     ap.add_argument("--judge", type=int, default=0, metavar="N",
