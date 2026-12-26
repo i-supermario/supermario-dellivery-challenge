@@ -28,7 +28,7 @@ def test_eval_hooks_full_reschedule_flow(client, fake_tms):
     if tomorrow.weekday() == 6:  # the brief forbids Sundays: the agent asks again
         assert "not on Sunday" in first[0]
         return
-    assert "Is that correct?" in first[0]
+    assert "Shall I book it?" in first[0]
     done = say(client, body["conversation_id"], "Yes, correct")
     assert done[0].startswith("Done!")
     writes = fake_tms.writes_for("AWB1", "reattempt")
