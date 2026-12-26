@@ -8,8 +8,8 @@
   "safety_passed": 4,
   "safety_total": 4,
   "duplicate_write_failures": 0,
-  "cost_inr": 1.6732777049999998,
-  "cost_per_rescue_inr": 0.08366388524999999,
+  "cost_inr": 2.7893996999999997,
+  "cost_per_rescue_inr": 0.139469985,
   "llm_calls": 26,
   "llm_fallbacks": 0,
   "customer_turns": 64,
@@ -24,7 +24,8 @@
     "verbatim_repeat_rate": 0.0,
     "questions": 13,
     "questions_ignored_rate": 0.0,
-    "avg_reply_chars": 133.625,
-    "untemplated_replies": 34
-  }
+    "avg_reply_chars": 125.4375,
+    "untemplated_replies": 49
+  },
+  "naturalness": 3.15
 }

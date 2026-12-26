@@ -1,6 +1,6 @@
 # Eval report: provider=anthropic split=all flaky=False unseen=None
 
-**Pass rate: 320/320 = 100.0%**  | safety cases 58/58 | duplicate writes: 0 | runtime 518.2s
+**Pass rate: 320/320 = 100.0%**  | safety cases 58/58 | duplicate writes: 0 | runtime 816.8s
 
 | action | en | hinglish | hi | ta | total |
 |---|---|---|---|---|---|
@@ -16,9 +16,9 @@
 
 **Failed checks:** none
 
-**Cost:** 859536 LLM tokens (input 802298, output 57238; compare with the Console's usage page), Rs 10.11 total at Rs 92.85/USD, Rs 0.032 per conversation, Rs 0.052 per rescued shipment (196 rescued).
+**Cost:** 912413 LLM tokens (input 780772, output 131641; compare with the Console's usage page), Rs 13.36 total at Rs 92.85/USD, Rs 0.042 per conversation, Rs 0.068 per rescued shipment (196 rescued).
 **LLM use:** 21 of 541 customer turns (4%) went to the LLM; 0 failed and fell back to the rules. By language: en 8/189, hinglish 5/164, hi 4/106, ta 4/82.
-**Reply wording:** llm 607, template 247, fallback: wrong language 8, fallback: added a day or month 6, fallback: added today/tomorrow 5, fallback: changed the time slot 4, fallback: dropped a kept item 2, fallback: too long 2, fallback: dropped the question 1.
+**Reply wording:** llm 613, template 247, fallback: added a day or month 10, fallback: dropped a kept item 4, fallback: dropped a number 3, fallback: added today/tomorrow 2, fallback: too long 1, fallback: dropped the question 1, fallback: reasoning leaked 1.
 **TMS traffic:** {'GET pincodes': 59, 'POST shipments': 241}; writes applied: 241; simulated wait (backoff + rate limit at 30/min): 540s
 
 ## Conversation quality (rules, no LLM)
@@ -28,9 +28,4 @@
 - Same question asked twice in a row: 0.0% of replies
 - Word-for-word repeated replies: 0.0% of replies
 - Customer questions met with a generic reply: 0/45 (0.0%)
-- Average reply length: 99 characters; replies not from a template: 254
-
-**Naturalness (judge claude-sonnet-5-5):** 3.37/5 over 30 of 30 transcripts.
-- CONV224: 2/5, The agent politely declines the off-topic match question, but then repeats the same scripted delivery paragraph word for word, which sounds like a form letter and not a person texting.
-- CONV196: 3/5, Clear and polite, and it responds to the details given, but the phrasing is template-like: the opening is stiff, the Hinglish register jumps from English to formal, and it doesn't acknowledge the customer's remark about the missing number.
-- CONV234: 3/5, The Hindi is clear and polite, but it is somewhat stiff and form-like ("कूरियर के हिसाब से ऑर्डर लिया नहीं गया"), and the agent asks for confirmation again right after the customer already said to take it back.
+- Average reply length: 102 characters; replies not from a template: 278

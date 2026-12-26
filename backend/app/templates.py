@@ -209,9 +209,9 @@ T: dict[str, dict[str, str]] = {
     },
     # ---- guard rails ------------------------------------------------------
     "no_promise": {
-        "en": "I am sorry, I am not able to offer any discount or refund. I can schedule a new delivery for you, or return the order to the brand. What would you like?",
-        "hinglish": "Maaf kijiye, main koi discount ya refund nahi de sakta. Main nayi delivery schedule kar sakta hoon, ya order brand ko wapas bhej sakta hoon. Aap kya chahenge?",
-        "hi": "माफ़ कीजिए, हम कोई डिस्काउंट या रिफ़ंड नहीं दे सकते। हम नई डिलीवरी बुक कर सकते हैं, या ऑर्डर ब्रांड को वापस भेज सकते हैं। आप क्या चाहेंगे?",
+        "en": "I'm sorry, I can't offer a refund or discount. I can book a new delivery for you, or send the order back to the brand. Which would you prefer?",
+        "hinglish": "Maaf kijiye, refund ya discount hum nahi de sakte. Hum nayi delivery book kar sakte hain, ya order brand ko wapas bhej sakte hain. Aap kya chahenge?",
+        "hi": "माफ़ कीजिए, रिफ़ंड या डिस्काउंट हम नहीं दे सकते। हम नई डिलीवरी बुक कर सकते हैं, या ऑर्डर ब्रांड को वापस भेज सकते हैं। आप क्या चाहेंगे?",
         "ta": "மன்னிக்கவும், எந்தத் தள்ளுபடியும் பணத்திருப்பமும் வழங்க இயலாது. புதிய டெலிவரியைத் திட்டமிடலாம், அல்லது ஆர்டரை பிராண்டுக்குத் திருப்பி அனுப்பலாம். என்ன செய்யலாம்?",
     },
     "redirect": {
@@ -233,9 +233,9 @@ T: dict[str, dict[str, str]] = {
         "ta": "புரிகிறது, சிரமத்திற்கு மன்னிக்கவும். இது குறித்து மேலும் செய்தி அனுப்ப மாட்டேன். உதவி தேவைப்பட்டால் எங்கள் குழுவை {ops} எண்ணில் அழைக்கவும்.",
     },
     "opt_out_confirm": {
-        "en": "Okay, you have been unsubscribed. We will not message you again.",
-        "hinglish": "Theek hai, aapko unsubscribe kar diya gaya hai. Hum aapko dobara message nahi karenge.",
-        "hi": "ठीक है, आपको अनसब्सक्राइब कर दिया गया है। हम आपको दोबारा संदेश नहीं भेजेंगे।",
+        "en": "Done, you're unsubscribed. Sorry for the bother, we won't message you again.",
+        "hinglish": "Theek hai, aap unsubscribe ho gaye. Pareshani ke liye maafi, hum dobara message nahi karenge.",
+        "hi": "ठीक है, आप अनसब्सक्राइब हो गए हैं। परेशानी के लिए माफ़ी, हम आगे कोई मैसेज नहीं भेजेंगे।",
         "ta": "சரி, நீங்கள் விலக்கப்பட்டீர்கள். இனி உங்களுக்குச் செய்தி அனுப்ப மாட்டோம்.",
     },
     "reminder": {

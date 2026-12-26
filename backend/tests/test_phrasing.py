@@ -35,6 +35,8 @@ class FakeLLM:
     ("We will deliver on Tue, 22 Dec, evening (4-8pm), and you get a discount. Okay?", "promise or link"),
     ("We will deliver on Tue, 22 Dec, evening (4-8pm).", "dropped the question"),
     ("हम Tue, 22 Dec, evening (4-8pm) को डिलीवर करेंगे। ठीक है?", "wrong language"),
+    ("REFERENCE says Tue, 22 Dec, evening (4-8pm). Is that correct?", "reasoning leaked"),
+    ("Wait, let me fix that.\nWe will deliver on Tue, 22 Dec, evening (4-8pm). Is that correct?", "reasoning leaked"),
 ])
 def test_check_rejects_unsafe_rewrites(candidate: str, reason: str) -> None:
     assert check(candidate, REF, "en", FACTS) == reason

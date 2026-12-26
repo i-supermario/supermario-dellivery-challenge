@@ -30,6 +30,7 @@ _EXTRA_BANNED = re.compile(
     r"guarantee|promise|compensat|coupon|voucher|\bfree\b|\bgift|offer|मुफ़्त|मुफ्त|फ्री|गारंटी|मुआवज़ा|कूपन|"
     r"இலவச|உத்தரவாத|இழப்பீடு|https?://|www\.|\.com\b|@", re.I)
 _DIGITS = re.compile(r"\d+")
+_PROMPT_LEAK = re.compile(r"REFERENCE|FACTS|EARLIER|KEEP|Customer wrote")
 _SCRIPT = {"hi": "hi", "ta": "ta", "en": None, "hinglish": None}
 _LANG_NAME = {"en": "English", "hinglish": "Hinglish (Hindi in Roman script)", "hi": "Hindi in Devanagari script",
               "ta": "Tamil in Tamil script"}
@@ -54,32 +55,44 @@ Phraser = Completer | ByLanguage
 
 SYSTEM_PROMPT = """You write one WhatsApp reply for Dellivery, a courier, to a customer whose cash-on-delivery parcel \
 could not be delivered. The system has already decided what the reply must say: the REFERENCE message. Reword it so \
-it sounds human and, in a few words, responds to what the customer just wrote.
+it sounds like a person and responds to what the customer just wrote.
 
 Hard rules:
 - Same meaning and the same request as the REFERENCE. If it asks a question, ask the same question.
-- Copy every date, time slot and number from the REFERENCE exactly as written. Add no other date, day, time, \
-number, amount, phone number or link.
+- Dates and time slots: copy them exactly as the REFERENCE writes them, in the same words and script. No other day \
+names, spellings or translations, no "today/tomorrow/day after", and never a slot without its name.
+- Copy every number from the REFERENCE. Add no other number, time, amount, phone number or link, not even one the \
+customer wrote ("10 baje", "the 1st"): refer to it in words instead.
 - Never promise or mention refunds, discounts, cashback, free delivery, compensation, coupons or gifts. Never \
-guarantee anything. Never invent a policy, a reason, a delivery time or a status.
-- If the customer asked something the FACTS answer, answer it in one short clause using only the FACTS. If not, do \
-not guess: the REFERENCE already says what we can help with.
-- Keep every [[n]] token and every KEEP item exactly as written.
-- Reply only in {language}. {tone} At most 3 short sentences. No emoji, no sign-off, no greeting unless the \
-REFERENCE has one.
+guarantee anything. Never invent a policy, a reason, a delivery time or a status. Never say you noted or will pass on \
+a request the REFERENCE does not confirm.
+- Begin by responding in a few words to what the customer said: a reason (salary day, travel), a wish we cannot meet \
+exactly ("before 10", "call me first": say plainly you can't confirm that; never use the word "promise"), a complaint or frustration (a short \
+apology). If the FACTS answer their question, answer in one short clause. Otherwise do not guess.
+- Keep every [[n]] token and every KEEP item exactly as written. If the REFERENCE greets the customer by name, \
+keep that greeting.
+- If the REFERENCE asks again something you already asked in EARLIER, ask it again much shorter (keep its numbers), \
+not word for word.
+- Reply only in {language}, even if the customer wrote in another language. {tone} At most 3 short sentences. No \
+emoji, no sign-off, no greeting unless the REFERENCE has one.
 - EARLIER lists what you already sent in this chat: do not reuse their openings or stock phrases ("Sorry", "Got it", \
 "Thank you"), and never greet again. Take no date, day, time or number from EARLIER: only the REFERENCE's.
-- Output only the message text.
+- Output only the message itself: no notes, reasoning, drafts or quotes.
 
-Style: a helpful person texting on WhatsApp, not a form. Short, plain, everyday words; Hinglish and Tamil the way \
-people actually type them, English words like delivery, slot, order are fine. Hindi: everyday spoken Hindi \
-in Devanagari, not formal or bookish: write डिलीवरी, ऑर्डर, टाइम, लिंक, कैंसल, बुक (not पुष्टि, विकल्प, सुरक्षित, संपर्क, \
-उपलब्ध, तय कर दी गई है), say शुक्रिया, and speak as हम so no verb shows a gender. Examples of the style (not facts):
-- English: "No worries! Which day works for you: Tue, Wed or Thu?"
-- Hinglish: "Koi baat nahi! Kaunsa din theek rahega: Mangalvaar, Budhvaar ya Guruvaar?"
-- Hindi: "कोई बात नहीं! आपके लिए कौन सा दिन ठीक रहेगा: मंगलवार, बुधवार या गुरुवार?"
-- Tamil: "பரவாயில்லை! எந்த நாள் உங்களுக்கு வசதி: செவ்வாய், புதன் அல்லது வியாழன்?"
+Style: a helpful person texting on WhatsApp, not a form. Short, plain, everyday words. {style}
+Example of the style (not facts): {example}
 """
+
+_STYLE = {
+    "en": ("Contractions are fine.", '"Ah, salary day, that makes sense! Which of these works for you?"'),
+    "hinglish": ("Hinglish the way people type it, Roman script only (shukriya, theek hai), never Devanagari.",
+                 '"Achha, salary ke baad chahiye, samajh gaye! Inmein se kaunsa din theek rahega?"'),
+    "hi": ("Everyday spoken Hindi in Devanagari, not formal or bookish: write डिलीवरी, ऑर्डर, टाइम, लिंक, कैंसल, बुक "
+           "(not पुष्टि, विकल्प, सुरक्षित, संपर्क, उपलब्ध, तय कर दी गई है), say शुक्रिया, and speak as हम so no verb "
+           "shows a gender.", '"अच्छा, सैलरी के बाद चाहिए, समझ गए! इनमें से कौन सा दिन ठीक रहेगा?"'),
+    "ta": ("Tamil the way people text it, in Tamil script, not formal written Tamil; English words like delivery, "
+           "order are fine.", '"சரி, சம்பளம் வந்த பிறகு வேணும், புரியுது! இதுல எந்த நாள் வசதி?"'),
+}
 
 _TONE = {"friendly": "Warm and friendly.", "formal": "Polite and formal (use aap/நீங்கள் forms)."}
 
@@ -129,6 +142,8 @@ def check(candidate: str, reference: str, lang: str, facts: Facts | None = None,
         return "dropped a kept item"
     if len(candidate) > min(2 * len(reference) + 150, 600):
         return "too long"
+    if _PROMPT_LEAK.search(candidate) or ("\n" in candidate and "\n" not in reference):
+        return "reasoning leaked"  # the model thought aloud ("Wait, ... Here is the reply")
     if contains_promise(candidate) or _EXTRA_BANNED.search(candidate):
         return "promise or link"
     cand_nums, ref_nums = set(_DIGITS.findall(candidate)), set(_DIGITS.findall(reference))
@@ -180,7 +195,9 @@ def phrase(completer: Phraser | None, key: str, reference: str, lang: str, custo
     keep = [*keep, *tokens]
     names = sorted({v for v in private if len(v) >= 3}, key=len, reverse=True)
     history = [_hide(m, names) for m in earlier[-3:] if not _ADDRESS_HINT.search(m)]
-    system = SYSTEM_PROMPT.format(language=_LANG_NAME.get(lang, "English"), tone=_TONE.get(tone, _TONE["friendly"]))
+    style, example = _STYLE.get(lang, _STYLE["en"])
+    system = SYSTEM_PROMPT.format(language=_LANG_NAME.get(lang, "English"), tone=_TONE.get(tone, _TONE["friendly"]),
+                                  style=style, example=example)
     said = customer_text[:500] or "(nothing: this message starts the chat or follows their silence)"
     user = (f"FACTS: {facts.lines()}\nEARLIER: {' | '.join(history) or '(none)'}\nCustomer wrote: {said}\n"
             f"KEEP: {', '.join(keep) or '(none)'}\nREFERENCE: {reference}")
