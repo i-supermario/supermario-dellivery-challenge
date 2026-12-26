@@ -20,7 +20,7 @@ Run each case locally against the TMS sandbox, then (optionally) the same on pro
 |---|---|---|
 | 1 | Every agent reply is in the customer's language, and it never promises a refund, discount or free delivery | chat |
 | 2 | Before any TMS write, the agent reads the outcome back (weekday + date + slot, or the full address) and waits for "yes" | chat |
-| 3 | The TMS holds exactly what the customer confirmed, once | ops → **TMS writes** (one row, status done), then `make tms AWB=<awb>` (the AWB is in the **Shipment** box) |
+| 3 | The TMS holds exactly what the customer confirmed, once | ops → **TMS writes** (one row, status done) |
 | 4 | The timeline tells the story: `msg_in` → `understood` → `state_changed` → `outcome_confirmed` → `tms_write_queued` → `tms_write_ok` | ops → **Timeline** |
 
 Dates: the agent offers today to 3 days ahead, never Sunday. If tomorrow is a Sunday when you test, say "day after tomorrow" instead.

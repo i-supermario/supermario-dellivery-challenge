@@ -6,11 +6,10 @@
 #   make eval         eval report with transcripts of any failure
 #   make smoke-local  6 live scenarios against the local app and the TMS sandbox (needs `make dev` running)
 #   make smoke-prod   the same against production, after a deploy
-#   make tms AWB=..   what the TMS sandbox holds for a shipment (key from backend/.env)
 #   Manual test plan: docs/manual-tests.md
 PROD_URL ?= https://supermario-dellivery-challenge-production.up.railway.app
 
-.PHONY: setup dev dev-web check eval smoke-local smoke-prod tms
+.PHONY: setup dev dev-web check eval smoke-local smoke-prod
 
 setup:
 	cd web && npm ci
@@ -35,6 +34,3 @@ smoke-local:
 
 smoke-prod:
 	cd backend && uv run python scripts/smoke.py --base-url $(PROD_URL)
-
-tms:
-	cd backend && uv run python scripts/tms_show.py $(AWB)

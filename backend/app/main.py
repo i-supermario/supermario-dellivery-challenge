@@ -78,7 +78,7 @@ def create_app() -> FastAPI:
         deps = get_deps()  # what actually runs: rules alone when the LLM key is missing
         return {"eval_hooks_enabled": s.eval_hooks_enabled, "llm_provider": deps.llm.name,
                 "reply_mode": "llm" if deps.phraser else "template",
-                "simulate_enabled": bool(s.tms_api_key), "ops_contact": s.ops_contact, "dev_tools": s.dev_tools}
+                "simulate_enabled": bool(s.tms_api_key), "ops_contact": s.ops_contact}
 
     if s.eval_hooks_enabled:
         app.include_router(routes_eval.router)

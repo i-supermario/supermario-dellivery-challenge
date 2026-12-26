@@ -61,7 +61,7 @@ Production (Railway) redeploys on every push to `main`, so changes are proven lo
 | 2. Fast checks | `make check` | lint, types, 127 tests, eval gates (samples, flaky TMS, 1,475 variants) |
 | 3. Run it | `make dev` → http://localhost:8000/ops | the real app and worker against the TMS sandbox |
 | 4. Live scenarios | `make smoke-local` (with `make dev` running) | 6 conversations through the eval hooks, each checked by reading the TMS back |
-| 5. Click through | [docs/manual-tests.md](docs/manual-tests.md): 24 cases, Simulate NDR → chat → `make tms AWB=..` | the agent resolves (or safely refuses) each case, and the TMS holds exactly what was confirmed |
+| 5. Click through | [docs/manual-tests.md](docs/manual-tests.md): 24 cases, Simulate NDR → chat → the conversation's **TMS writes** | the agent resolves (or safely refuses) each case, and the TMS holds exactly what was confirmed |
 | 6. CI | `git push -u origin fix/<name>` | the same checks plus the Postgres migration and the secrets scan |
 | 7. Release | merge into `main` | Railway deploys |
 | 8. Verify production | `make smoke-prod` | the same 6 scenarios against the live URL |
@@ -90,14 +90,11 @@ All settings are environment variables; see [.env.example](.env.example). The im
 | `DATABASE_URL` | `sqlite:///./dellivery.db` | Postgres URL in production |
 | `TMS_API_KEY` | – | default tenant: the worker polls its NDR feed, and "Simulate NDR" uses it |
 | `EVAL_HOOKS_ENABLED` | `false` | turns on `/api/eval/*` |
-| `LLM_PROVIDER` | `rules` | `rules` = offline extractor (no data leaves the server); `anthropic` = Claude structured output (`ANTHROPIC_API_KEY`, `LLM_MODEL`); `openrouter` = open-weights model via OpenRouter (`OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, default `qwen/qwen3-235b-a22b-2507`). Both fall back to `rules` if the call fails. With an LLM set, the rules still read every turn first; the LLM gets only unclear, off-topic or long messages, and never an address. |
-| `REPLY_MODELS` | `{}` | Optional per-language reply model, as JSON of OpenRouter model ids, e.g. `{"ta": "sarvamai/sarvam-m"}`. Listed languages are worded by that model, the rest by the main LLM. Needs `OPENROUTER_API_KEY`; ignored without it. |
+| `LLM_PROVIDER` | `rules` | `rules` = offline extractor (no data leaves the server); `anthropic` = Claude structured output (`ANTHROPIC_API_KEY`, `LLM_MODEL`). It falls back to `rules` if the call fails. With an LLM set, the rules still read every turn first; the LLM gets only unclear, off-topic or long messages, and never an address. |
 | `LLM_MODEL` | `claude-opus-5-5` | Recommended: `claude-haiku-5-5`: passes every eval behind rules-first, at about Rs 0.02 per LLM call. Its price is looked up from a table checked against Anthropic's pricing page (`app/llm.py`); the app refuses to start with a Claude model that has no known price. |
 | `LLM_USD_PER_MTOK_IN`, `LLM_USD_PER_MTOK_OUT` | from the table | Only for a model not in the price table, or a negotiated rate |
 | `USD_TO_INR` | `92.85` | ECB reference rate on 23 Dec 2026. Set your card's rate so the Rs cost figures match the bill |
 | `OPT_OUT_SCOPE` | `phone` | `shipment` on the sandbox deployment, because every sandbox NDR has the same phone number |
-| `SANDBOX_RANDOM_BRANDS` | `false` | `true` on the sandbox deployment: every sandbox NDR is Wakefit, so polled and simulated NDRs get a configured brand from the Brands page (stable per AWB). Never on a real TMS |
-| `APP_ENV` | `dev` | `dev` turns on local-only tools in `/ops` (download transcripts of all or selected conversations). Off when `prod`, and always off on Railway (detected from `RAILWAY_ENVIRONMENT_NAME`) |
 | `RUN_WORKER_IN_API` | `false` | `true` for a single-service deploy |
 | `OPS_USERS`, `SESSION_SECRET`, `COOKIE_SECURE` | dev values | console logins and the session cookie. The app refuses to start with the default secret when `COOKIE_SECURE=true`. |
 | `REMINDER_AFTER_MIN`, `HANDOFF_AFTER_MIN` | 30, 60 | one reminder, then hand to ops |
@@ -112,12 +109,11 @@ Per-brand tone, allowed actions and languages: defaults in [backend/app/brands.p
    - `EVAL_HOOKS_ENABLED=true`
    - `RUN_WORKER_IN_API=true`
    - `OPT_OUT_SCOPE=shipment`
-   - `SANDBOX_RANDOM_BRANDS=true`
    - `TMS_API_KEY=<sandbox key>`
    - `SESSION_SECRET=<random>`
    - `COOKIE_SECURE=true`
    - `LOG_JSON=true`
-   - optionally `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`, or `LLM_PROVIDER=openrouter` and `OPENROUTER_API_KEY`
+   - optionally `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`
 3. Health check path: `/healthz`. Migrations run on start.
 4. Verify:
    - `uv run python scripts/smoke.py --base-url https://<app>`

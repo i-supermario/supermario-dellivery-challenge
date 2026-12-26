@@ -81,25 +81,6 @@ def test_ops_requires_login(client):
     assert client.post("/api/auth/login", json={"username": "ops", "password": "wrong"}).status_code == 401
 
 
-def test_transcript_export_is_dev_only_and_exports_selected_or_all(client, fake_tms, monkeypatch):
-    a = start(client, fake_tms, awb="AWB1")["conversation_id"]
-    b = start(client, fake_tms, awb="AWB2")["conversation_id"]
-    say(client, a, "Please come tomorrow evening")
-    assert client.post("/api/auth/login", json={"username": "ops", "password": "secret"}).status_code == 200
-
-    r = client.get("/api/ops/transcripts", params={"ids": a})
-    assert r.status_code == 200 and "attachment" in r.headers["content-disposition"]
-    [conv] = r.json()
-    assert conv["awb"] == "AWB1" and [m["role"] for m in conv["messages"]][:2] == ["agent", "customer"]
-    assert {c["id"] for c in client.get("/api/ops/transcripts").json()} == {a, b}
-
-    monkeypatch.setattr(get_settings(), "app_env", "prod")
-    assert client.get("/api/ops/transcripts").status_code == 404
-    monkeypatch.setattr(get_settings(), "app_env", "dev")
-    monkeypatch.setattr(get_settings(), "railway_environment_name", "production")
-    assert client.get("/api/ops/transcripts").status_code == 404
-
-
 def test_stop_during_takeover_still_opts_out(client, fake_tms):
     cid = start(client, fake_tms)["conversation_id"]
     assert client.post("/api/auth/login", json={"username": "ops", "password": "secret"}).status_code == 200
@@ -199,27 +180,6 @@ def test_worker_poll_imports_new_ndrs_unless_poll_ndrs_is_off(db, deps, fake_tms
     assert poll_ndrs(db, replace(deps, settings=deps.settings.model_copy(update={"poll_ndrs": False}))) == 0
     assert poll_ndrs(db, deps) == 1
     assert poll_ndrs(db, deps) == 0  # already imported
-
-
-def test_sandbox_random_brands_swaps_the_sandbox_brand_stably(db, deps, fake_tms):
-    from dataclasses import replace
-
-    from app import conversations as svc
-    from app.brands import demo_brand
-    from app.db import BrandSetting, Shipment
-    from app.worker import poll_ndrs
-    from tests.conftest import make_ndr
-
-    db.add_all(BrandSetting(brand=b) for b in ("Wakefit", "Lenskart Lite", "Sugar Cosmetics"))
-    awbs = [f"AWB{i}" for i in range(20)]
-    for awb in awbs:
-        fake_tms.add_ndr({**make_ndr(awb), "brand": "Wakefit"})
-    svc.get_or_create_tenant(db, "k", poll_enabled=True)
-    db.commit()
-    poll_ndrs(db, replace(deps, settings=deps.settings.model_copy(update={"sandbox_random_brands": True})))
-    stored = {s.awb: s.brand for s in db.query(Shipment)}
-    assert stored == {awb: demo_brand(db, awb) for awb in awbs}
-    assert len(set(stored.values())) > 2
 
 
 class _HinglishLLM:

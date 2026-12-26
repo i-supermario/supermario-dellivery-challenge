@@ -16,7 +16,6 @@ os.environ.update({
     "REMINDER_AFTER_MIN": "30",
     "HANDOFF_AFTER_MIN": "60",
     "RUN_WORKER_IN_API": "false",
-    "APP_ENV": "dev",
     "RAILWAY_ENVIRONMENT_NAME": "",
 })
 

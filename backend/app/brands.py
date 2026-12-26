@@ -4,7 +4,6 @@ The defaults live here in code. A brand's overrides live in the brand_settings t
 console. They are read on every use (no cache), so an edit applies from the customer's next message, in every process.
 """
 
-import zlib
 from dataclasses import dataclass
 from typing import Literal, get_args
 
@@ -51,8 +50,3 @@ def get_brand_config(db: Session | None, brand: str) -> BrandConfig:
         return DEFAULT
     return merge(db.scalar(select(BrandSetting).where(BrandSetting.brand == brand)))
 
-
-def demo_brand(db: Session, awb: str) -> str | None:
-    """A configured brand picked from the AWB, stable across polls (crc32, not hash(): that changes per process)."""
-    names = sorted(db.scalars(select(BrandSetting.brand)))
-    return names[zlib.crc32(awb.encode()) % len(names)] if names else None

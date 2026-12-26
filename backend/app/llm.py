@@ -4,15 +4,13 @@ With REPLY_MODE=llm it also rewords the chosen reply (`complete()`, see phrasing
 Providers:
 - RulesProvider: offline, rule-based (no external call, zero cost).
 - AnthropicProvider: Claude with structured output.
-- OpenRouterProvider: open-weights models via OpenRouter, JSON-schema output.
-Both fall back to rules if the call fails. Add another provider by implementing `extract()`.
+It falls back to rules if the call fails. Add another provider by implementing `extract()`.
 """
 
 from dataclasses import dataclass
 from datetime import date
 from typing import Any, Protocol
 
-import httpx
 import structlog
 
 from app.config import Settings
@@ -172,57 +170,6 @@ class AnthropicProvider:
         return text, self._usage(resp)
 
 
-class OpenRouterProvider:
-    """Open-weights models (Qwen, Llama, DeepSeek, ...) through OpenRouter's OpenAI-compatible API."""
-
-    name = "openrouter"
-
-    def __init__(self, settings: Settings, model: str | None = None):
-        self.client = httpx.Client(
-            base_url=settings.openrouter_base_url, timeout=8.0,  # a customer is waiting; the rules answer on timeout
-            headers={"Authorization": f"Bearer {settings.openrouter_api_key}"},
-        )
-        self.model = model or settings.openrouter_model
-        self.usd_to_inr = settings.usd_to_inr
-        self.schema = Extraction.model_json_schema()
-
-    def extract(self, ctx: ExtractContext) -> tuple[Extraction, Usage]:
-        try:
-            resp = self.client.post("/chat/completions", json={
-                "model": self.model,
-                "messages": [{"role": "system", "content": SYSTEM_PROMPT},
-                             {"role": "user", "content": _user_prompt(ctx)}],
-                "response_format": {"type": "json_schema",
-                                    "json_schema": {"name": "extraction", "strict": False, "schema": self.schema}},
-                "provider": {"require_parameters": True, "zdr": True},  # only hosts that honour response_format and keep no data
-                "temperature": 0,
-                "max_tokens": 1024,
-            })
-            resp.raise_for_status()
-            body = resp.json()
-            parsed = Extraction.model_validate_json(body["choices"][0]["message"]["content"])
-            usage = body.get("usage") or {}
-            cost_usd = float(usage.get("cost") or 0)  # OpenRouter reports the actual charge in USD
-            return parsed, Usage(usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0),
-                                 cost_usd * self.usd_to_inr, provider=self.name)
-        except Exception as e:
-            return _fallback(ctx, e)
-
-    def complete(self, system: str, user: str) -> tuple[str, Usage]:
-        """Plain text out. Raises on failure: the caller falls back to the template."""
-        resp = self.client.post("/chat/completions", timeout=6.0, json={
-            "model": self.model, "temperature": 0.3, "max_tokens": 512,
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "provider": {"zdr": True},
-        })
-        resp.raise_for_status()
-        body = resp.json()
-        usage = body.get("usage") or {}
-        return (body["choices"][0]["message"]["content"] or "").strip(), Usage(
-            usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0),
-            float(usage.get("cost") or 0) * self.usd_to_inr, provider=self.name)
-
-
 ADDRESS_PARTS = ("line1", "landmark", "pincode")
 LONG_MESSAGE_WORDS = 12  # longer messages mix things ("why didn't he come today, I was home"): let the LLM read them
 SHORT_MESSAGE_WORDS = 3  # "Tuesday please": nothing more to read, the agent just asks for the missing half
@@ -257,8 +204,6 @@ def get_provider(settings: Settings) -> LLMProvider:
     """Rules first + an LLM by default; rules alone when no key is set (tests, CI, a fresh checkout)."""
     if settings.llm_provider == "anthropic" and settings.anthropic_api_key:
         return RulesFirstProvider(AnthropicProvider(settings))
-    if settings.llm_provider == "openrouter" and settings.openrouter_api_key:
-        return RulesFirstProvider(OpenRouterProvider(settings))
     if settings.llm_provider != "rules":
         log.warning("llm_key_missing_using_rules", provider=settings.llm_provider)
     return RulesProvider()

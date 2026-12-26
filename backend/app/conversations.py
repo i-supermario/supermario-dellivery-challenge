@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session, object_session
 
 from app import agent
 from app.agent import Context, Reply
-from app.brands import BrandConfig, demo_brand, get_brand_config
+from app.brands import BrandConfig, get_brand_config
 from app.config import Settings
 from app.db import Conversation, Message, Shipment, Tenant, TmsWrite, to_db_time
 from app.llm import ExtractContext, LLMProvider
@@ -29,7 +29,7 @@ from app.nlu import (
     is_opt_out,
     looks_like_address,
 )
-from app.phrasing import Facts, Phraser, phrase
+from app.phrasing import Completer, Facts, phrase
 from app.privacy import mask
 from app.templates import SLOT_NAMES, format_date, render
 from app.tms import TmsClient, TmsError
@@ -45,7 +45,7 @@ class Deps:
     tms: TmsClient
     llm: LLMProvider
     settings: Settings
-    phraser: Phraser | None = None  # None: template text only
+    phraser: Completer | None = None  # None: template text only
 
 
 def render_reply(reply: Reply, lang: str) -> str:
@@ -127,7 +127,7 @@ def _set_state(db: Session, conv: Conversation, new_state: str) -> None:
 
 
 def _word(db: Session, conv: Conversation, key: str, reference: str, lang: str, customer_text: str | None,
-          phraser: Phraser | None, settings: Settings, keep: tuple[str, ...] = (),
+          phraser: Completer | None, settings: Settings, keep: tuple[str, ...] = (),
           earlier: Sequence[str] = (), today: date | None = None) -> str:
     """The reply to send: the template, or the LLM's checked rewording of it (phrasing.py)."""
     s = conv.shipment
@@ -151,12 +151,6 @@ def get_or_create_tenant(db: Session, api_key: str, name: str = "tenant", poll_e
         db.add(tenant)
         db.flush()
     return tenant
-
-
-def sandbox_ndr(db: Session, ndr: dict[str, Any], settings: Settings) -> dict[str, Any]:
-    """Apply SANDBOX_RANDOM_BRANDS to an NDR from the sandbox feed (poll or simulate, not the eval hook)."""
-    brand = demo_brand(db, ndr["awb"]) if settings.sandbox_random_brands else None
-    return {**ndr, "brand": brand} if brand else ndr
 
 
 def upsert_shipment(db: Session, tenant: Tenant, ndr: dict[str, Any]) -> tuple[Shipment, bool]:
@@ -184,7 +178,7 @@ def latest_conversation(db: Session, shipment: Shipment) -> Conversation | None:
 
 
 def start_conversation(db: Session, shipment: Shipment, now: datetime, settings: Settings,
-                       phraser: Phraser | None = None) -> tuple[Conversation, list[str]]:
+                       phraser: Completer | None = None) -> tuple[Conversation, list[str]]:
     """Open (or return the open) conversation for an NDR and send the opening message."""
     existing = latest_conversation(db, shipment)
     if existing and existing.state in (*agent.ACTIVE_STATES, agent.HANDOFF, agent.OPTED_OUT):
@@ -363,13 +357,14 @@ def resolve_attention(db: Session, conv: Conversation, user: str) -> None:
     db.commit()
 
 
-def run_reminders(db: Session, now: datetime, settings: Settings, phraser: Phraser | None = None) -> dict[str, int]:
+def run_reminders(db: Session, now: datetime, settings: Settings, phraser: Completer | None = None) -> dict[str, int]:
     """One reminder after silence, then hand off to the ops desk. Never messages opted-out customers."""
     remind_before = to_db_time(now - timedelta(minutes=settings.reminder_after_min))
     handoff_before = to_db_time(now - timedelta(minutes=settings.handoff_after_min))
     counts = {"reminded": 0, "handed_off": 0}
     candidates = db.scalars(select(Conversation).where(Conversation.state.in_(agent.ACTIVE_STATES),
-                                                       Conversation.mode == "agent").limit(500)).all()
+                                                       Conversation.mode == "agent")
+                                .order_by(Conversation.last_agent_at).limit(500)).all()  # oldest first: those are due
     for conv in candidates:
         if conv.last_agent_at is None:
             continue
