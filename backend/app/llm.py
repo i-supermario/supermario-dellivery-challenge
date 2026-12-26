@@ -177,12 +177,12 @@ class OpenRouterProvider:
 
     name = "openrouter"
 
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, model: str | None = None):
         self.client = httpx.Client(
             base_url=settings.openrouter_base_url, timeout=8.0,  # a customer is waiting; the rules answer on timeout
             headers={"Authorization": f"Bearer {settings.openrouter_api_key}"},
         )
-        self.model = settings.openrouter_model
+        self.model = model or settings.openrouter_model
         self.usd_to_inr = settings.usd_to_inr
         self.schema = Extraction.model_json_schema()
 

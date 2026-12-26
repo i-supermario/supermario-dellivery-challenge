@@ -8,7 +8,7 @@ from app import conversations as svc
 from app.config import Settings
 from app.db import Event
 from app.llm import RulesProvider, Usage, get_provider
-from app.phrasing import Facts, check, phrase
+from app.phrasing import Facts, check, get_completer, phrase
 from tests.conftest import MONDAY_10AM, make_ndr
 
 FACTS = Facts("Plum", 499, "CUSTOMER_NOT_REACHABLE", "1800-419-0000")
@@ -92,3 +92,26 @@ def test_conversation_words_replies_but_not_address_turns(db, fake_tms, deps) ->
 
 def test_default_provider_falls_back_to_rules_without_a_key() -> None:
     assert isinstance(get_provider(Settings(llm_provider="anthropic", anthropic_api_key="")), RulesProvider)
+
+
+def test_reply_models_route_each_language_to_its_own_model() -> None:
+    from app.phrasing import ByLanguage
+
+    default, tamil = FakeLLM(), FakeLLM()
+    router = ByLanguage(default, {"ta": tamil})
+    phrase(router, "ask_day", REF, "en", "when?", "friendly", FACTS)
+    assert len(default.prompts) == 1 and tamil.prompts == []
+    phrase(router, "ask_day", REF, "ta", "எப்போது?", "friendly", FACTS)
+    assert len(tamil.prompts) == 1 and len(default.prompts) == 1
+
+
+def test_reply_models_build_openrouter_clients_only_with_a_key() -> None:
+    from app.llm import OpenRouterProvider
+    from app.phrasing import ByLanguage
+
+    base = dict(llm_provider="rules", reply_models={"ta": "sarvamai/sarvam-m"})
+    router = get_completer(Settings(**base, openrouter_api_key="k"), RulesProvider())
+    assert isinstance(router, ByLanguage) and router.default is None
+    tamil = router.pick("ta")
+    assert isinstance(tamil, OpenRouterProvider) and tamil.model == "sarvamai/sarvam-m"
+    assert get_completer(Settings(**base, openrouter_api_key=""), RulesProvider()) is None  # no key: plain default

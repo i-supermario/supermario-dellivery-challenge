@@ -91,6 +91,7 @@ All settings are environment variables; see [.env.example](.env.example). The im
 | `TMS_API_KEY` | – | default tenant: the worker polls its NDR feed, and "Simulate NDR" uses it |
 | `EVAL_HOOKS_ENABLED` | `false` | turns on `/api/eval/*` |
 | `LLM_PROVIDER` | `rules` | `rules` = offline extractor (no data leaves the server); `anthropic` = Claude structured output (`ANTHROPIC_API_KEY`, `LLM_MODEL`); `openrouter` = open-weights model via OpenRouter (`OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, default `qwen/qwen3-235b-a22b-2507`). Both fall back to `rules` if the call fails. With an LLM set, the rules still read every turn first; the LLM gets only unclear, off-topic or long messages, and never an address. |
+| `REPLY_MODELS` | `{}` | Optional per-language reply model, as JSON of OpenRouter model ids, e.g. `{"ta": "sarvamai/sarvam-m"}`. Listed languages are worded by that model, the rest by the main LLM. Needs `OPENROUTER_API_KEY`; ignored without it. |
 | `LLM_MODEL` | `claude-opus-5-5` | Recommended: `claude-haiku-5-5`: passes every eval behind rules-first, at about Rs 0.02 per LLM call. Its price is looked up from a table checked against Anthropic's pricing page (`app/llm.py`); the app refuses to start with a Claude model that has no known price. |
 | `LLM_USD_PER_MTOK_IN`, `LLM_USD_PER_MTOK_OUT` | from the table | Only for a model not in the price table, or a negotiated rate |
 | `USD_TO_INR` | `92.85` | ECB reference rate on 23 Dec 2026. Set your card's rate so the Rs cost figures match the bill |

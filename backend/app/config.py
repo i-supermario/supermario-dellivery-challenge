@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     # "llm": the LLM rewords each reply, checked before sending (phrasing.py); needs an LLM provider.
     # "template": the fixed template text only.
     reply_mode: str = "llm"
+    # Per-language reply model, an OpenRouter model id per language, e.g. REPLY_MODELS='{"ta": "sarvamai/sarvam-m"}'.
+    # Languages not listed use the main LLM. Needs OPENROUTER_API_KEY; works with either LLM_PROVIDER.
+    reply_models: dict[str, str] = {}
     usd_to_inr: float = 92.85  # ECB reference rate 2026-12-23 (frankfurter.dev). Set USD_TO_INR to your card's rate.
 
     # Behaviour

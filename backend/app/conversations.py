@@ -29,7 +29,7 @@ from app.nlu import (
     is_opt_out,
     looks_like_address,
 )
-from app.phrasing import Completer, Facts, phrase
+from app.phrasing import Facts, Phraser, phrase
 from app.privacy import mask
 from app.templates import SLOT_NAMES, format_date, render
 from app.tms import TmsClient, TmsError
@@ -45,7 +45,7 @@ class Deps:
     tms: TmsClient
     llm: LLMProvider
     settings: Settings
-    phraser: Completer | None = None  # None: template text only
+    phraser: Phraser | None = None  # None: template text only
 
 
 # ---------------------------------------------------------------------------
@@ -126,7 +126,7 @@ def _set_state(db: Session, conv: Conversation, new_state: str) -> None:
 
 
 def _word(db: Session, conv: Conversation, key: str, reference: str, lang: str, customer_text: str | None,
-          phraser: Completer | None, settings: Settings, keep: tuple[str, ...] = ()) -> str:
+          phraser: Phraser | None, settings: Settings, keep: tuple[str, ...] = ()) -> str:
     """The reply to send: the template, or the LLM's checked rewording of it (phrasing.py)."""
     s = conv.shipment
     if phraser is None:
@@ -184,7 +184,7 @@ def latest_conversation(db: Session, shipment: Shipment) -> Conversation | None:
 
 
 def start_conversation(db: Session, shipment: Shipment, now: datetime, settings: Settings,
-                       phraser: Completer | None = None) -> tuple[Conversation, list[str]]:
+                       phraser: Phraser | None = None) -> tuple[Conversation, list[str]]:
     """Open (or return the open) conversation for an NDR and send the opening message."""
     existing = latest_conversation(db, shipment)
     if existing and existing.state in (*agent.ACTIVE_STATES, agent.HANDOFF, agent.OPTED_OUT):
@@ -360,7 +360,7 @@ def resolve_attention(db: Session, conv: Conversation, user: str) -> None:
 # ---------------------------------------------------------------------------
 # Background jobs
 # ---------------------------------------------------------------------------
-def run_reminders(db: Session, now: datetime, settings: Settings, phraser: Completer | None = None) -> dict[str, int]:
+def run_reminders(db: Session, now: datetime, settings: Settings, phraser: Phraser | None = None) -> dict[str, int]:
     """One reminder after silence, then hand off to the ops desk. Never messages opted-out customers."""
     remind_before = to_db_time(now - timedelta(minutes=settings.reminder_after_min))
     handoff_before = to_db_time(now - timedelta(minutes=settings.handoff_after_min))

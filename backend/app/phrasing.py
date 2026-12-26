@@ -13,7 +13,7 @@ from typing import Any, Protocol
 import structlog
 
 from app.config import Settings
-from app.llm import Usage
+from app.llm import OpenRouterProvider, Usage
 from app.nlu import _DAY0, _DAY1, _DAY2, contains_promise, detect_language, detect_script_language
 from app.templates import MONTHS, SLOT_NAMES, WEEKDAYS
 
@@ -36,6 +36,19 @@ _LANG_NAME = {"en": "English", "hinglish": "Hinglish (Hindi in Roman script)", "
 
 class Completer(Protocol):
     def complete(self, system: str, user: str) -> tuple[str, Usage]: ...
+
+
+class ByLanguage:
+    """Words each language with its own model (REPLY_MODELS); any other language uses the default."""
+
+    def __init__(self, default: Completer | None, by_lang: dict[str, Completer]):
+        self.default, self.by_lang = default, by_lang
+
+    def pick(self, lang: str) -> Completer | None:
+        return self.by_lang.get(lang, self.default)
+
+
+Phraser = Completer | ByLanguage
 
 
 SYSTEM_PROMPT = """You write one WhatsApp reply for Dellivery, a courier, to a customer whose cash-on-delivery parcel \
@@ -126,7 +139,7 @@ def check(candidate: str, reference: str, lang: str, facts: Facts | None = None,
 _PINCODE = re.compile(r"(?<!\d)\d{6}(?!\d)")
 
 
-def phrase(completer: Completer | None, key: str, reference: str, lang: str, customer_text: str | None, tone: str,
+def phrase(completer: Phraser | None, key: str, reference: str, lang: str, customer_text: str | None, tone: str,
            facts: Facts, private: Sequence[str] = (), keep: Sequence[str] = ()) -> tuple[str, Usage | None, dict[str, Any]]:
     """(text to send, LLM usage or None, timeline detail). Never raises: any problem sends the reference.
 
@@ -134,6 +147,8 @@ def phrase(completer: Completer | None, key: str, reference: str, lang: str, cus
     private: values (the customer's name) swapped for [[n]] tokens, so they never reach the LLM, and put back after.
     keep: strings the reworded reply must contain (the brand in the opener).
     """
+    if isinstance(completer, ByLanguage):
+        completer = completer.pick(lang)
     if completer is None or key in LOCKED_KEYS or customer_text is None:
         return reference, None, {"key": key, "result": "template"}
     if _PINCODE.search(reference):
@@ -166,8 +181,14 @@ def _restore(text: str, tokens: dict[str, str]) -> str:
     return text
 
 
-def get_completer(settings: Settings, provider: Any) -> Completer | None:
+def get_completer(settings: Settings, provider: Any) -> Phraser | None:
     """The LLM that words replies, or None (templates) when REPLY_MODE=template or no LLM is configured."""
     if settings.reply_mode != "llm":
         return None
-    return getattr(provider, "llm", None)  # RulesFirstProvider wraps the Anthropic/OpenRouter client
+    default = getattr(provider, "llm", None)  # RulesFirstProvider wraps the Anthropic/OpenRouter client
+    if not settings.reply_models:
+        return default
+    if not settings.openrouter_api_key:
+        log.warning("reply_models_need_openrouter_key")
+        return default
+    return ByLanguage(default, {lang: OpenRouterProvider(settings, model) for lang, model in settings.reply_models.items()})
