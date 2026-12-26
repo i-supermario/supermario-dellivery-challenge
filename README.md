@@ -58,7 +58,7 @@ Production (Railway) redeploys on every push to `main`, so changes are proven lo
 | Step | Command | What it proves |
 |---|---|---|
 | 1. Change on a branch | `git switch -c fix/<name>` | `main` = what graders see |
-| 2. Fast checks | `make check` | lint, types, 90 tests, eval gates (samples, flaky TMS, 1,475 variants) |
+| 2. Fast checks | `make check` | lint, types, 127 tests, eval gates (samples, flaky TMS, 1,475 variants) |
 | 3. Run it | `make dev` → http://localhost:8000/ops | the real app and worker against the TMS sandbox |
 | 4. Live scenarios | `make smoke-local` (with `make dev` running) | 6 conversations through the eval hooks, each checked by reading the TMS back |
 | 5. Click through | [docs/manual-tests.md](docs/manual-tests.md): 24 cases, Simulate NDR → chat → `make tms AWB=..` | the agent resolves (or safely refuses) each case, and the TMS holds exactly what was confirmed |
@@ -76,7 +76,7 @@ Checks:
 
 ```bash
 cd backend
-uv run pytest -q              # 90 tests, including the eval-harness gates
+uv run pytest -q              # 127 tests, including the eval-harness gates
 uv run ruff check . && uv run mypy app evals
 uv run python -m evals.run --extra --flaky -v   # full eval report with transcripts of failures
 ```

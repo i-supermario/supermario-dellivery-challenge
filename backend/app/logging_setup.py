@@ -14,6 +14,7 @@ def configure_logging(level: str = "INFO", json_logs: bool = True) -> None:
             structlog.contextvars.merge_contextvars,
             structlog.processors.add_log_level,
             structlog.processors.TimeStamper(fmt="iso"),
+            structlog.processors.format_exc_info,  # before the masker, so tracebacks are masked too
             structlog_pii_processor,
             structlog.processors.JSONRenderer() if json_logs else structlog.dev.ConsoleRenderer(),
         ],

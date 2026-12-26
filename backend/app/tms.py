@@ -138,7 +138,7 @@ class TmsClient:
 
     def get_ndr_by_awb(self, key: str, awb: str) -> dict[str, Any] | None:
         data = self._request("GET", "/v1/ndr", key, params={"awb": awb}).get("data", [])
-        return data[0] if data else None
+        return next((n for n in data if n.get("awb") == awb), None)  # never trust the filter to be applied
 
     def get_shipment(self, key: str, awb: str) -> dict[str, Any]:
         return self._request("GET", f"/v1/shipments/{awb}", key)

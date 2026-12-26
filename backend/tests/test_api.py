@@ -100,6 +100,30 @@ def test_transcript_export_is_dev_only_and_exports_selected_or_all(client, fake_
     assert client.get("/api/ops/transcripts").status_code == 404
 
 
+def test_stop_during_takeover_still_opts_out(client, fake_tms):
+    cid = start(client, fake_tms)["conversation_id"]
+    assert client.post("/api/auth/login", json={"username": "ops", "password": "secret"}).status_code == 200
+    client.post(f"/api/ops/conversations/{cid}/takeover")
+    assert len(say(client, cid, "STOP")) == 1
+    assert fake_tms.shipments["AWB1"]["opted_out"] is True
+    client.post(f"/api/ops/conversations/{cid}/messages", json={"text": "Sir, one more thing"})
+    texts = [m["text"] for m in client.get(f"/api/ops/conversations/{cid}").json()["messages"]]
+    assert "Sir, one more thing" not in texts  # send() refuses opted-out customers, ops included
+
+
+def test_address_read_back_never_reaches_the_llm(client, fake_tms, deps):
+    from tests.test_llm import RecordingLLM
+
+    cid = start(client, fake_tms, reason="ADDRESS_ISSUE")["conversation_id"]
+    say(client, cid, "Flat 302, Shanti Apartments, Sector 21, near SBI ATM, pincode 400001")
+    seen: list[str] = []
+    rec = RecordingLLM(intent="unclear")
+    rec.extract = lambda ctx: (seen.append(ctx.last_agent_message), RecordingLLM.extract(rec, ctx))[1]
+    deps.llm = rec
+    say(client, cid, "hmm wait what")
+    assert seen == [""]
+
+
 def test_ops_console_list_detail_takeover_and_metrics(client, fake_tms):
     body = start(client, fake_tms, reason="COD_NOT_READY", lang="hi")
     cid = body["conversation_id"]

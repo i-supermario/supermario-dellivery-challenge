@@ -218,7 +218,7 @@ def handle_customer_message(db: Session, conv_id: str, text: str, now: datetime,
         _set_state(db, conv, agent.OPTED_OUT)
         db.commit()
         return []
-    if conv.mode == "human":
+    if conv.mode == "human" and not is_opt_out(text):  # STOP must work even while ops have the chat
         conv.needs_attention, conv.attention_reason = True, "new customer message (human mode)"
         db.commit()
         return []
@@ -231,6 +231,8 @@ def handle_customer_message(db: Session, conv_id: str, text: str, now: datetime,
     if extraction is None:
         last_agent = db.scalar(select(Message.text).where(Message.conversation_id == conv.id, Message.role != "customer")
                                .order_by(Message.id.desc()).limit(1)) or ""
+        if (conv.pending or {}).get("action") == "address":
+            last_agent = ""  # the read-back holds the street and pincode: no addresses in third-party AI logs
         names = [shipment.customer_name] if shipment.customer_name else []
         extraction, usage = deps.llm.extract(ExtractContext(
             text=mask(text, names), reason_code=shipment.reason_code, state=conv.state,
