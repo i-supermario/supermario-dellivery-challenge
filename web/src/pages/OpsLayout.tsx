@@ -23,6 +23,7 @@ export default function OpsLayout() {
         <nav>
           <NavLink to="/ops" end>Conversations</NavLink>
           <NavLink to="/ops/metrics">Metrics</NavLink>
+          <NavLink to="/ops/brands">Brands</NavLink>
         </nav>
         <span className="spacer" />
         <span className="muted small">{user}</span>

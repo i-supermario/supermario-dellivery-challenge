@@ -137,6 +137,19 @@ class TmsWrite(Base):
     shipment: Mapped[Shipment] = relationship()
 
 
+class BrandSetting(Base):
+    """A brand's overrides of the defaults in brands.py. A null field means "use the default"."""
+
+    __tablename__ = "brand_settings"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    brand: Mapped[str] = mapped_column(String(100), unique=True)
+    tone: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    allowed_actions: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    languages: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    updated_by: Mapped[str] = mapped_column(String(100), default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
 def make_engine(url: str) -> Engine:
     if url.startswith("sqlite"):
         kwargs: dict[str, Any] = {"connect_args": {"check_same_thread": False}}

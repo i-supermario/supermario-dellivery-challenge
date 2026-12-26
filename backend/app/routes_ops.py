@@ -10,10 +10,10 @@ from sqlalchemy.orm import Session
 
 from app import conversations as svc
 from app.agent import ALL_STATES
-from app.brands import ALL_LANGS
+from app.brands import ALL_ACTIONS, ALL_LANGS, DEFAULT, TONES, Action, Lang, Tone, merge
 from app.config import get_settings, now_ist
 from app.conversations import Deps
-from app.db import Conversation, Event, Message, Shipment, TmsWrite, from_db_time, get_db
+from app.db import BrandSetting, Conversation, Event, Message, Shipment, TmsWrite, from_db_time, get_db
 from app.deps import (
     SESSION_COOKIE,
     SESSION_MAX_AGE_S,
@@ -214,6 +214,57 @@ def metrics(brand: str | None = None, hours: int | None = None, db: Session = De
     return compute_metrics(db, brand, hours)
 
 
+# ---- brand settings -------------------------------------------------------------
+class BrandIn(BaseModel):
+    """A brand's overrides. null (or leaving a field out) means "use the default"."""
+
+    tone: Tone | None = None
+    allowed_actions: list[Action] | None = Field(default=None, min_length=1)
+    languages: list[Lang] | None = Field(default=None, min_length=1)
+
+
+def _brand_view(row: BrandSetting) -> dict[str, Any]:
+    return {"brand": row.brand, "tone": row.tone, "allowed_actions": row.allowed_actions, "languages": row.languages,
+            "effective": vars(merge(row)), "updated_by": row.updated_by, "updated_at": _iso(row.updated_at)}
+
+
+@router.get("/brands")
+def list_brands(db: Session = Depends(get_db)) -> dict[str, Any]:
+    rows = db.scalars(select(BrandSetting).order_by(BrandSetting.brand)).all()
+    configured = {r.brand for r in rows}
+    seen = sorted(b for b in db.scalars(select(Shipment.brand).distinct()) if b and b not in configured)
+    return {"defaults": vars(DEFAULT), "options": {"tones": TONES, "actions": ALL_ACTIONS, "languages": ALL_LANGS},
+            "brands": [_brand_view(r) for r in rows], "unconfigured": seen}
+
+
+@router.put("/brands/{brand:path}")
+def save_brand(brand: str, body: BrandIn, db: Session = Depends(get_db),
+               user: str = Depends(require_user)) -> dict[str, Any]:
+    name = brand.strip()
+    if not 0 < len(name) <= 100:
+        raise HTTPException(422, "brand name must be 1-100 characters")
+    row = db.scalar(select(BrandSetting).where(BrandSetting.brand == name)) or BrandSetting(brand=name)
+    row.tone = body.tone
+    # dict.fromkeys drops duplicates and keeps the order
+    row.allowed_actions = list(dict.fromkeys(body.allowed_actions)) if body.allowed_actions else None
+    row.languages = list(dict.fromkeys(body.languages)) if body.languages else None
+    row.updated_by = user
+    db.add(row)
+    db.commit()
+    return _brand_view(row)
+
+
+@router.delete("/brands/{brand:path}")
+def reset_brand(brand: str, db: Session = Depends(get_db)) -> dict[str, bool]:
+    """Remove a brand's overrides: it goes back to the defaults."""
+    row = db.scalar(select(BrandSetting).where(BrandSetting.brand == brand.strip()))
+    if row is None:
+        raise HTTPException(404, "brand has no settings")
+    db.delete(row)
+    db.commit()
+    return {"ok": True}
+
+
 # ---- test tools: simulate an NDR, manage sandbox tenants --------------------------
 class Simulate(BaseModel):
     reason_code: str = Field(pattern="^(" + "|".join(REASONS) + ")$")
@@ -232,7 +283,7 @@ def simulate(body: Simulate, db: Session = Depends(get_db), deps: Deps = Depends
     except TmsError as e:
         raise HTTPException(502, f"TMS error: {e}") from e
     tenant = svc.get_or_create_tenant(db, key, "default", poll_enabled=True)
-    shipment, _ = svc.upsert_shipment(db, tenant, svc.sandbox_ndr(ndr, deps.settings))
+    shipment, _ = svc.upsert_shipment(db, tenant, svc.sandbox_ndr(db, ndr, deps.settings))
     db.commit()
     conv, _ = svc.start_conversation(db, shipment, now_ist(), deps.settings, deps.phraser)
     return {"conversation_id": conv.id, "awb": shipment.awb}

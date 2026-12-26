@@ -96,14 +96,14 @@ All settings are environment variables; see [.env.example](.env.example). The im
 | `LLM_USD_PER_MTOK_IN`, `LLM_USD_PER_MTOK_OUT` | from the table | Only for a model not in the price table, or a negotiated rate |
 | `USD_TO_INR` | `92.85` | ECB reference rate on 23 Dec 2026. Set your card's rate so the Rs cost figures match the bill |
 | `OPT_OUT_SCOPE` | `phone` | `shipment` on the sandbox deployment, because every sandbox NDR has the same phone number |
-| `SANDBOX_RANDOM_BRANDS` | `false` | `true` on the sandbox deployment: every sandbox NDR is Wakefit, so polled and simulated NDRs get a brand from `brands.yaml` (stable per AWB). Never on a real TMS |
+| `SANDBOX_RANDOM_BRANDS` | `false` | `true` on the sandbox deployment: every sandbox NDR is Wakefit, so polled and simulated NDRs get a configured brand from the Brands page (stable per AWB). Never on a real TMS |
 | `APP_ENV` | `dev` | `dev` turns on local-only tools in `/ops` (download transcripts of all or selected conversations). Off when `prod`, and always off on Railway (detected from `RAILWAY_ENVIRONMENT_NAME`) |
 | `RUN_WORKER_IN_API` | `false` | `true` for a single-service deploy |
 | `OPS_USERS`, `SESSION_SECRET`, `COOKIE_SECURE` | dev values | console logins and the session cookie. The app refuses to start with the default secret when `COOKIE_SECURE=true`. |
 | `REMINDER_AFTER_MIN`, `HANDOFF_AFTER_MIN` | 30, 60 | one reminder, then hand to ops |
 | `POLL_NDRS` | `true` | `false` locally: the worker skips the NDR feed ("Simulate NDR" still works) |
 
-Per-brand tone, allowed actions and languages: [backend/app/brands.yaml](backend/app/brands.yaml).
+Per-brand tone, allowed actions and languages: defaults in [backend/app/brands.py](backend/app/brands.py), per-brand overrides in the `brand_settings` table, edited in the ops console at `/ops/brands`.
 
 ## Deploy (Railway)
 
@@ -148,7 +148,7 @@ Per-brand tone, allowed actions and languages: [backend/app/brands.yaml](backend
 | M6 Never promises refunds or discounts | ✅ | template-only replies + promise scan test |
 | M6 STOP opt-out (TMS write, never messaged again) | ✅ | guard + `send()` block |
 | **G1** Eval harness + ₹ per rescue | ✅ | `backend/evals/`, reports in `backend/evals/reports/` |
-| **G2** Per-brand config | ✅ | `brands.yaml` |
+| **G2** Per-brand config | ✅ | defaults in `brands.py`, overrides in `brand_settings`, editable at `/ops/brands` |
 | Bonus: pincode serviceability check | ✅ | `GET /v1/pincodes` before every address write |
 | Bonus: Hindi and Tamil script replies | ✅ | templates |
 | Bonus: outbound voice call | ❌ not built | Silent customers go to the desk queue instead |

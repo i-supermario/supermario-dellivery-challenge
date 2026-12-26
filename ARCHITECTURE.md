@@ -106,7 +106,7 @@ shortcut: in-memory limiter. With more than one API replica, move it to Redis or
 
 The language sticks to the conversation. Templates exist in all four. Date words are understood in each: kal, parso, कल, परसों, நாளை, weekday names (Monday, somvar, திங்கள்…).
 
-**Per-brand config** (`backend/app/brands.yaml`): tone (friendly or formal greeting), allowed actions (e.g. no prepaid for one brand), languages offered.
+**Per-brand config**: tone (friendly or formal greeting), allowed actions (e.g. no prepaid for one brand), languages offered. The defaults are in code (`backend/app/brands.py`). A brand's overrides are a row in `brand_settings` (a null field means "use the default"), edited in the ops console under Brands (`GET/PUT/DELETE /api/ops/brands`). The config is read from the DB on every use, with no cache, so an edit applies from the customer's next message in the API and the worker alike. The migration seeds the brands that used to be in `brands.yaml`.
 
 ## Eval harness (`backend/evals`)
 

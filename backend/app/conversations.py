@@ -13,11 +13,11 @@ from typing import Any
 
 import structlog
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from app import agent
 from app.agent import Context, Reply
-from app.brands import demo_brand, get_brand_config
+from app.brands import BrandConfig, demo_brand, get_brand_config
 from app.config import Settings
 from app.db import Conversation, Message, Shipment, Tenant, TmsWrite, to_db_time
 from app.llm import ExtractContext, LLMProvider
@@ -93,8 +93,12 @@ def send(db: Session, conv: Conversation, text: str, now: datetime, settings: Se
     return True
 
 
+def _brand(s: Shipment) -> BrandConfig:
+    return get_brand_config(object_session(s), s.brand)
+
+
 def _ctx(s: Shipment, now: datetime, check_pincode: Callable[[str], str] | None = None) -> Context:
-    ctx = Context(s.reason_code, get_brand_config(s.brand), now, s.city, s.cod_amount)
+    ctx = Context(s.reason_code, _brand(s), now, s.city, s.cod_amount)
     if check_pincode:
         ctx.check_pincode = check_pincode
     return ctx
@@ -119,7 +123,7 @@ def _context(db: Session, conv: Conversation, deps: Deps, now: datetime) -> Cont
 
 
 def _lang(conv: Conversation) -> str:
-    return get_brand_config(conv.shipment.brand).reply_language(conv.language)
+    return _brand(conv.shipment).reply_language(conv.language)
 
 
 def _set_state(db: Session, conv: Conversation, new_state: str) -> None:
@@ -136,7 +140,7 @@ def _word(db: Session, conv: Conversation, key: str, reference: str, lang: str, 
     if phraser is None:
         return reference
     facts = Facts(s.brand, s.cod_amount, s.reason_code, settings.ops_contact, today)
-    text, usage, detail = phrase(phraser, key, reference, lang, customer_text, get_brand_config(s.brand).tone, facts,
+    text, usage, detail = phrase(phraser, key, reference, lang, customer_text, _brand(s).tone, facts,
                                  private=(s.customer_name or "").split(), keep=keep, earlier=earlier)
     if usage:
         conv.llm_tokens_in += usage.tokens_in
@@ -158,9 +162,10 @@ def get_or_create_tenant(db: Session, api_key: str, name: str = "tenant", poll_e
     return tenant
 
 
-def sandbox_ndr(ndr: dict[str, Any], settings: Settings) -> dict[str, Any]:
+def sandbox_ndr(db: Session, ndr: dict[str, Any], settings: Settings) -> dict[str, Any]:
     """Apply SANDBOX_RANDOM_BRANDS to an NDR from the sandbox feed (poll or simulate, not the eval hook)."""
-    return {**ndr, "brand": demo_brand(ndr["awb"])} if settings.sandbox_random_brands else ndr
+    brand = demo_brand(db, ndr["awb"]) if settings.sandbox_random_brands else None
+    return {**ndr, "brand": brand} if brand else ndr
 
 
 def upsert_shipment(db: Session, tenant: Tenant, ndr: dict[str, Any]) -> tuple[Shipment, bool]:
@@ -206,7 +211,7 @@ def start_conversation(db: Session, shipment: Shipment, now: datetime, settings:
         add_event(db, shipment.id, "skipped_opted_out", {}, conv.id)
         db.commit()
         return conv, []
-    brand = get_brand_config(shipment.brand)
+    brand = _brand(shipment)
     lang = brand.reply_language(lang)
     first_name = (shipment.customer_name or "").split(" ")[0] or "there"
     greeting = render(f"greet_{brand.tone}", lang, name=first_name, brand=shipment.brand)

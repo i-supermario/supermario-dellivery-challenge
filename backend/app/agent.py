@@ -245,6 +245,9 @@ def decide(state: str, pending: dict[str, Any], unclear_count: int, e: Extractio
                     unclear_count=unclear_count)
 
     if e.intent == "confirm_yes":
+        if pending.get("action") and pending["action"] not in ctx.brand.allowed_actions:
+            # Ops removed this action for the brand after the customer chose it: never write it.
+            return Step(COLLECTING, {}, [Reply("action_not_allowed", {"question": reask_question(ctx)})])
         if state == CONFIRMING and pending.get("action"):
             return Step(RESOLVED, pending, action=(pending["action"], action_payload(pending, ctx.city)))
         if pending.get("action"):

@@ -4,7 +4,7 @@ import pytest
 
 from app import agent
 from app.agent import Context
-from app.brands import BrandConfig, get_brand_config
+from app.brands import BrandConfig
 from app.config import IST
 from app.nlu import (
     Extraction,
@@ -132,10 +132,16 @@ def test_two_unclear_messages_hand_off():
 
 
 def test_brand_without_prepaid_does_not_offer_it():
-    brand = get_brand_config("Sugar Cosmetics")
-    assert "prepaid" not in brand.allowed_actions
+    brand = BrandConfig(allowed_actions=("reattempt", "address", "rto"))
     step = agent.decide("COLLECTING", {}, 0, Extraction(intent="pay_online"), "", ctx(reason="COD_NOT_READY", brand=brand))
     assert step.replies[0].key == "action_not_allowed" and step.action is None
+
+
+def test_action_removed_from_brand_after_customer_chose_it_is_not_written():
+    brand = BrandConfig(allowed_actions=("reattempt", "address", "rto"))
+    step = agent.decide("CONFIRMING", {"action": "prepaid"}, 0, Extraction(intent="confirm_yes"), "",
+                        ctx(reason="COD_NOT_READY", brand=brand))
+    assert step.action is None and step.state == "COLLECTING" and step.replies[0].key == "action_not_allowed"
 
 
 def test_discount_request_gets_no_promise_and_keeps_state():

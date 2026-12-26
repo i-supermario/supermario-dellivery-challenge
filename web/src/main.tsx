@@ -9,6 +9,7 @@ import OpsList from "./pages/OpsList";
 import OpsConversation from "./pages/OpsConversation";
 import Metrics from "./pages/Metrics";
 import Chat from "./pages/Chat";
+import OpsBrands from "./pages/OpsBrands";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -21,6 +22,7 @@ createRoot(document.getElementById("root")!).render(
           <Route index element={<OpsList />} />
           <Route path="c/:id" element={<OpsConversation />} />
           <Route path="metrics" element={<Metrics />} />
+          <Route path="brands" element={<OpsBrands />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

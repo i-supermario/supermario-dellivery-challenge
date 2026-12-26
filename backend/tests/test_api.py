@@ -206,10 +206,11 @@ def test_sandbox_random_brands_swaps_the_sandbox_brand_stably(db, deps, fake_tms
 
     from app import conversations as svc
     from app.brands import demo_brand
-    from app.db import Shipment
+    from app.db import BrandSetting, Shipment
     from app.worker import poll_ndrs
     from tests.conftest import make_ndr
 
+    db.add_all(BrandSetting(brand=b) for b in ("Wakefit", "Lenskart Lite", "Sugar Cosmetics"))
     awbs = [f"AWB{i}" for i in range(20)]
     for awb in awbs:
         fake_tms.add_ndr({**make_ndr(awb), "brand": "Wakefit"})
@@ -217,7 +218,7 @@ def test_sandbox_random_brands_swaps_the_sandbox_brand_stably(db, deps, fake_tms
     db.commit()
     poll_ndrs(db, replace(deps, settings=deps.settings.model_copy(update={"sandbox_random_brands": True})))
     stored = {s.awb: s.brand for s in db.query(Shipment)}
-    assert stored == {awb: demo_brand(awb) for awb in awbs}
+    assert stored == {awb: demo_brand(db, awb) for awb in awbs}
     assert len(set(stored.values())) > 2
 
 

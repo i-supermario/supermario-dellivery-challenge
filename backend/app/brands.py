@@ -1,16 +1,25 @@
-"""Per-brand settings (tone, allowed actions, languages), loaded from brands.yaml."""
+"""Per-brand settings (tone, allowed actions, languages).
+
+The defaults live here in code. A brand's overrides live in the brand_settings table and are edited from the ops
+console. They are read on every use (no cache), so an edit applies from the customer's next message, in every process.
+"""
 
 import zlib
 from dataclasses import dataclass
-from functools import lru_cache
-from pathlib import Path
+from typing import Literal, get_args
 
-import yaml
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
-BRANDS_YAML = str(Path(__file__).with_name("brands.yaml"))
+from app.db import BrandSetting
 
-ALL_ACTIONS = ("reattempt", "address", "prepaid", "rto")
-ALL_LANGS = ("en", "hinglish", "hi", "ta")
+Tone = Literal["friendly", "formal"]
+Action = Literal["reattempt", "address", "prepaid", "rto"]
+Lang = Literal["en", "hinglish", "hi", "ta"]
+
+TONES: tuple[str, ...] = get_args(Tone)
+ALL_ACTIONS: tuple[str, ...] = get_args(Action)
+ALL_LANGS: tuple[str, ...] = get_args(Lang)
 
 
 @dataclass(frozen=True)
@@ -23,22 +32,27 @@ class BrandConfig:
         return lang if lang in self.languages else "en"
 
 
-@lru_cache
-def _load(path: str) -> dict[str, dict]:
-    return yaml.safe_load(Path(path).read_text()) or {}
+DEFAULT = BrandConfig()
 
 
-def demo_brand(awb: str) -> str:
-    """A configured brand picked from the AWB, stable across polls (crc32, not hash(): that changes per process)."""
-    names = sorted(k for k in _load(BRANDS_YAML) if k != "default")
-    return names[zlib.crc32(awb.encode()) % len(names)]
-
-
-def get_brand_config(brand: str, path: str = BRANDS_YAML) -> BrandConfig:
-    data = _load(path)
-    merged = {**data.get("default", {}), **(data.get(brand) or {})}
+def merge(row: BrandSetting | None) -> BrandConfig:
+    """The effective config: the row's overrides on top of the defaults."""
+    if row is None:
+        return DEFAULT
     return BrandConfig(
-        tone=merged.get("tone", "friendly"),
-        allowed_actions=tuple(merged.get("allowed_actions", ALL_ACTIONS)),
-        languages=tuple(merged.get("languages", ALL_LANGS)),
+        tone=row.tone or DEFAULT.tone,
+        allowed_actions=tuple(row.allowed_actions or DEFAULT.allowed_actions),
+        languages=tuple(row.languages or DEFAULT.languages),
     )
+
+
+def get_brand_config(db: Session | None, brand: str) -> BrandConfig:
+    if db is None or not brand:
+        return DEFAULT
+    return merge(db.scalar(select(BrandSetting).where(BrandSetting.brand == brand)))
+
+
+def demo_brand(db: Session, awb: str) -> str | None:
+    """A configured brand picked from the AWB, stable across polls (crc32, not hash(): that changes per process)."""
+    names = sorted(db.scalars(select(BrandSetting.brand)))
+    return names[zlib.crc32(awb.encode()) % len(names)] if names else None
