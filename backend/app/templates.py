@@ -42,7 +42,7 @@ T: dict[str, dict[str, str]] = {
         "ta": "வணக்கம் {name}, நான் Dellivery-யிலிருந்து, உங்கள் {brand} ஆர்டர் பற்றி.",
     },
     "greet_formal": {
-        "en": "Dear {name}, greetings from Dellivery regarding your {brand} order.",
+        "en": "Hello {name}, this is Dellivery, writing about your {brand} order.",
         "hinglish": "Aadarniya {name}, Dellivery ki taraf se aapke {brand} order ke sambandh mein.",
         "hi": "आदरणीय {name}, Dellivery की ओर से आपके {brand} ऑर्डर के संबंध में।",
         "ta": "மதிப்பிற்குரிய {name}, உங்கள் {brand} ஆர்டர் குறித்து Dellivery-யிலிருந்து.",
@@ -80,19 +80,19 @@ T: dict[str, dict[str, str]] = {
     },
     # ---- collecting -------------------------------------------------------
     "ask_day": {
-        "en": "Which day should we deliver? Options: {options}.",
-        "hinglish": "Kis din deliver karein? Options: {options}.",
+        "en": "Which day works for you? We can come on {options}.",
+        "hinglish": "Kaunsa din theek rahega? Hum {options} ko aa sakte hain.",
         "hi": "किस दिन डिलीवर करें? विकल्प: {options}।",
         "ta": "எந்த நாளில் டெலிவரி செய்யலாம்? வாய்ப்புகள்: {options}.",
     },
     "ask_slot": {
-        "en": "Got it, {date}. Which time slot: morning, afternoon or evening?",
+        "en": "Okay, {date}. Morning, afternoon or evening?",
         "hinglish": "Theek hai, {date}. Kaunsa samay: subah, dopahar ya shaam?",
         "hi": "ठीक है, {date}। कौन सा समय: सुबह, दोपहर या शाम?",
         "ta": "சரி, {date}. எந்த நேரம்: காலை, மதியம் அல்லது மாலை?",
     },
     "invalid_date": {
-        "en": "Sorry, we can only deliver from today up to 3 days ahead, and not on Sunday. Please choose one of: {options}.",
+        "en": "Sorry, we can only come in the next 3 days, and not on Sunday. Would {options} work?",
         "hinglish": "Maaf kijiye, hum sirf aaj se 3 din tak deliver kar sakte hain, Ravivaar ko nahi. In mein se chuniye: {options}.",
         "hi": "माफ़ कीजिए, हम सिर्फ़ आज से 3 दिन तक डिलीवर कर सकते हैं, रविवार को नहीं। इनमें से चुनिए: {options}।",
         "ta": "மன்னிக்கவும், இன்று முதல் 3 நாட்களுக்குள் மட்டுமே டெலிவரி செய்ய முடியும், ஞாயிறு அன்று இல்லை. இவற்றில் ஒன்றைத் தேர்ந்தெடுக்கவும்: {options}.",
@@ -135,9 +135,9 @@ T: dict[str, dict[str, str]] = {
     },
     # ---- confirming -------------------------------------------------------
     "confirm_reattempt": {
-        "en": "To confirm: we will deliver on {date}, {slot}. Is that correct?",
-        "hinglish": "Confirm kar dein: hum {date}, {slot} deliver karenge. Sahi hai?",
-        "hi": "पुष्टि करें: हम {date}, {slot} डिलीवर करेंगे। क्या यह सही है?",
+        "en": "So that's {date}, {slot}. Shall I book it?",
+        "hinglish": "Toh {date}, {slot} deliver karein? Book kar doon?",
+        "hi": "तो {date}, {slot} डिलीवर कर दें? बुक कर दूँ?",
         "ta": "உறுதிப்படுத்த: {date}, {slot} டெலிவரி செய்வோம். சரியா?",
     },
     "confirm_address": {
@@ -153,26 +153,26 @@ T: dict[str, dict[str, str]] = {
         "ta": " ({landmark} அருகில்)",
     },
     "confirm_prepaid": {
-        "en": "To confirm: we will switch this order to online payment and you will receive a secure payment link. Shall I go ahead?",
+        "en": "So I'll switch this order to online payment and send you a secure payment link. Shall I go ahead?",
         "hinglish": "Confirm kar dein: hum is order ko online payment par switch karenge aur aapko secure payment link milega. Kar dein?",
         "hi": "पुष्टि करें: हम इस ऑर्डर को ऑनलाइन भुगतान पर बदल देंगे और आपको सुरक्षित पेमेंट लिंक मिलेगा। क्या आगे बढ़ें?",
         "ta": "உறுதிப்படுத்த: இந்த ஆர்டரை ஆன்லைன் கட்டணத்திற்கு மாற்றுவோம், பாதுகாப்பான கட்டண இணைப்பு உங்களுக்கு வரும். தொடரலாமா?",
     },
     "confirm_rto": {
-        "en": "Understood. To confirm: we will cancel the delivery and return the order to the brand. Is that correct?",
+        "en": "Okay. So we cancel the delivery and send the order back to the brand. Is that right?",
         "hinglish": "Samajh gaye. Confirm kar dein: hum delivery cancel karke order brand ko wapas bhej denge. Sahi hai?",
         "hi": "समझ गए। पुष्टि करें: हम डिलीवरी रद्द करके ऑर्डर ब्रांड को वापस भेज देंगे। क्या यह सही है?",
         "ta": "புரிந்தது. உறுதிப்படுத்த: டெலிவரியை ரத்து செய்து ஆர்டரை பிராண்டுக்குத் திருப்பி அனுப்புவோம். சரியா?",
     },
     "ask_correction": {
-        "en": "No problem. Please tell me what to change.",
+        "en": "No problem. What should I change?",
         "hinglish": "Koi baat nahi. Bataiye kya badalna hai.",
         "hi": "कोई बात नहीं। बताइए क्या बदलना है।",
         "ta": "பரவாயில்லை. என்ன மாற்ற வேண்டும் என்று சொல்லுங்கள்.",
     },
     # ---- done -------------------------------------------------------------
     "done_reattempt": {
-        "en": "Done! Your delivery is scheduled for {date}, {slot}. Thank you!",
+        "en": "Done! Your delivery is booked for {date}, {slot}. Thank you!",
         "hinglish": "Ho gaya! Aapki delivery {date}, {slot} ke liye schedule hai. Dhanyavaad!",
         "hi": "हो गया! आपकी डिलीवरी {date}, {slot} के लिए तय है। धन्यवाद!",
         "ta": "முடிந்தது! உங்கள் டெலிவரி {date}, {slot} க்கு திட்டமிடப்பட்டுள்ளது. நன்றி!",
@@ -215,13 +215,13 @@ T: dict[str, dict[str, str]] = {
         "ta": "மன்னிக்கவும், எந்தத் தள்ளுபடியும் பணத்திருப்பமும் வழங்க இயலாது. புதிய டெலிவரியைத் திட்டமிடலாம், அல்லது ஆர்டரை பிராண்டுக்குத் திருப்பி அனுப்பலாம். என்ன செய்யலாம்?",
     },
     "redirect": {
-        "en": "I can only help with your delivery. {question}",
+        "en": "I can only help with this delivery, sorry. {question}",
         "hinglish": "Main sirf aapki delivery mein madad kar sakta hoon. {question}",
         "hi": "मैं सिर्फ़ आपकी डिलीवरी में मदद कर सकता हूँ। {question}",
         "ta": "உங்கள் டெலிவரி தொடர்பாக மட்டுமே என்னால் உதவ முடியும். {question}",
     },
     "unclear": {
-        "en": "Sorry, I did not understand that. {question}",
+        "en": "Sorry, I didn't quite get that. {question}",
         "hinglish": "Maaf kijiye, samajh nahi aaya. {question}",
         "hi": "माफ़ कीजिए, समझ नहीं आया। {question}",
         "ta": "மன்னிக்கவும், புரியவில்லை. {question}",
@@ -239,7 +239,7 @@ T: dict[str, dict[str, str]] = {
         "ta": "சரி, நீங்கள் விலக்கப்பட்டீர்கள். இனி உங்களுக்குச் செய்தி அனுப்ப மாட்டோம்.",
     },
     "reminder": {
-        "en": "Just a reminder about your {brand} order. {question}",
+        "en": "Hi again, about your {brand} order. {question}",
         "hinglish": "Aapke {brand} order ke baare mein ek yaad dilana tha. {question}",
         "hi": "आपके {brand} ऑर्डर के बारे में याद दिलाना था। {question}",
         "ta": "உங்கள் {brand} ஆர்டர் பற்றி ஒரு நினைவூட்டல். {question}",
@@ -257,7 +257,7 @@ T: dict[str, dict[str, str]] = {
         "ta": "மன்னிக்கவும், இந்த ஆர்டருக்கு அந்த வசதி இல்லை. {question}",
     },
     "handoff": {
-        "en": "I am connecting you with our team; they will help you shortly. You can also call {ops}.",
+        "en": "Let me get someone from our team to help you; they'll reach out shortly. You can also call {ops}.",
         "hinglish": "Main aapko hamari team se jod raha hoon; woh jaldi madad karenge. Aap {ops} par call bhi kar sakte hain.",
         "hi": "मैं आपको हमारी टीम से जोड़ रहा हूँ; वे जल्द मदद करेंगे। आप {ops} पर कॉल भी कर सकते हैं।",
         "ta": "உங்களை எங்கள் குழுவுடன் இணைக்கிறேன்; விரைவில் உதவுவார்கள். நீங்கள் {ops} எண்ணையும் அழைக்கலாம்.",

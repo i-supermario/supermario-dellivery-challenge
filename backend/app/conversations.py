@@ -6,7 +6,7 @@ recorded in messages + the shipment timeline.
 """
 
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -126,14 +126,15 @@ def _set_state(db: Session, conv: Conversation, new_state: str) -> None:
 
 
 def _word(db: Session, conv: Conversation, key: str, reference: str, lang: str, customer_text: str | None,
-          phraser: Phraser | None, settings: Settings, keep: tuple[str, ...] = ()) -> str:
+          phraser: Phraser | None, settings: Settings, keep: tuple[str, ...] = (),
+          earlier: Sequence[str] = (), today: date | None = None) -> str:
     """The reply to send: the template, or the LLM's checked rewording of it (phrasing.py)."""
     s = conv.shipment
     if phraser is None:
         return reference
-    facts = Facts(s.brand, s.cod_amount, s.reason_code, settings.ops_contact)
+    facts = Facts(s.brand, s.cod_amount, s.reason_code, settings.ops_contact, today)
     text, usage, detail = phrase(phraser, key, reference, lang, customer_text, get_brand_config(s.brand).tone, facts,
-                                 private=(s.customer_name or "").split(), keep=keep)
+                                 private=(s.customer_name or "").split(), keep=keep, earlier=earlier)
     if usage:
         conv.llm_tokens_in += usage.tokens_in
         conv.llm_tokens_out += usage.tokens_out
@@ -207,7 +208,8 @@ def start_conversation(db: Session, shipment: Shipment, now: datetime, settings:
     first_name = (shipment.customer_name or "").split(" ")[0] or "there"
     greeting = render(f"greet_{brand.tone}", lang, name=first_name, brand=shipment.brand)
     question = render_reply(agent.opening_question(_ctx(shipment, now)), lang)
-    text = _word(db, conv, "opener", f"{greeting} {question}", lang, "", phraser, settings, keep=(shipment.brand,))
+    text = _word(db, conv, "opener", f"{greeting} {question}", lang, "", phraser, settings, keep=(shipment.brand,),
+                 today=now.date())
     send(db, conv, text, now, settings)
     db.commit()
     return conv, [text]
@@ -289,10 +291,11 @@ def handle_customer_message(db: Session, conv_id: str, text: str, now: datetime,
     # No addresses in third-party AI logs: address turns are never reworded.
     address_turn = "address" in (prev_action, step.pending.get("action")) or looks_like_address(text)
     customer_text = None if address_turn else mask(text, [shipment.customer_name] if shipment.customer_name else [])
-    replies = [_word(db, conv, r.key, render_reply(r, lang), lang, customer_text, deps.phraser, deps.settings)
-               for r in step.replies]
+    earlier = _agent_messages(db, conv)
+    replies = [_word(db, conv, r.key, render_reply(r, lang), lang, customer_text, deps.phraser, deps.settings,
+                     earlier=earlier, today=now.date()) for r in step.replies]
     if step.action:
-        replies = _perform_action(db, conv, step, replies, lang, now, deps)
+        replies = _perform_action(db, conv, step, replies, lang, now, deps, customer_text, earlier)
 
     sent = [r for r in replies if send(db, conv, r, now, deps.settings)]
     if step.action and step.action[0] == "opt_out":
@@ -301,8 +304,15 @@ def handle_customer_message(db: Session, conv_id: str, text: str, now: datetime,
     return sent
 
 
+def _agent_messages(db: Session, conv: Conversation) -> list[str]:
+    return list(reversed(db.scalars(select(Message.text).where(Message.conversation_id == conv.id,
+                                                               Message.role != "customer")
+                                    .order_by(Message.id.desc()).limit(3)).all()))
+
+
 def _perform_action(db: Session, conv: Conversation, step: agent.Step, replies: list[str], lang: str,
-                    now: datetime, deps: Deps) -> list[str]:
+                    now: datetime, deps: Deps, customer_text: str | None = None,
+                    earlier: Sequence[str] = ()) -> list[str]:
     assert step.action
     action, payload = step.action
     shipment = conv.shipment
@@ -318,7 +328,9 @@ def _perform_action(db: Session, conv: Conversation, step: agent.Step, replies: 
     if action == "opt_out":
         return replies
     if status == "done":
-        return [render_reply(agent.done_reply(action, payload), lang)]
+        done = agent.done_reply(action, payload)
+        return [_word(db, conv, done.key, render_reply(done, lang), lang, customer_text, deps.phraser, deps.settings,
+                      earlier=earlier, today=now.date())]
     if status == "pending":
         return [render_reply(Reply("write_pending"), lang)]
     _set_state(db, conv, agent.HANDOFF)
@@ -375,7 +387,8 @@ def run_reminders(db: Session, now: datetime, settings: Settings, phraser: Phras
         if conv.reminder_sent_at is None and conv.last_agent_at <= remind_before:
             question = agent.current_question(conv.state, conv.pending or {}, _ctx(conv.shipment, now))
             text = render_reply(Reply("reminder", {"brand": conv.shipment.brand, "question": question}), _lang(conv))
-            text = _word(db, conv, "reminder", text, _lang(conv), "", phraser, settings, keep=(conv.shipment.brand,))
+            text = _word(db, conv, "reminder", text, _lang(conv), "", phraser, settings, keep=(conv.shipment.brand,),
+                         earlier=_agent_messages(db, conv), today=now.date())
             if send(db, conv, text, now, settings):
                 conv.reminder_sent_at = to_db_time(now)
                 add_event(db, conv.shipment_id, "reminder_sent", {}, conv.id)

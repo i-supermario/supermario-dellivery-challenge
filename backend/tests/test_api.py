@@ -157,7 +157,7 @@ def test_ops_console_list_detail_takeover_and_metrics(client, fake_tms):
 def test_chat_page_api(client, fake_tms):
     cid = start(client, fake_tms)["conversation_id"]
     r = client.post(f"/api/chat/{cid}/messages", json={"text": "who won the match?"})
-    assert r.status_code == 200 and r.json()["messages"][0]["text"].startswith("I can only help with your delivery")
+    assert r.status_code == 200 and r.json()["messages"][0]["text"].startswith("I can only help with this delivery")
     view = client.get(f"/api/chat/{cid}").json()
     assert [m["role"] for m in view["messages"]] == ["agent", "customer", "agent"]
     assert client.get("/api/chat/does-not-exist").status_code == 404

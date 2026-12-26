@@ -32,6 +32,8 @@ from app.logging_setup import configure_logging
 from app.phrasing import get_completer
 from app.tms import TmsClient
 from evals.fake_tms import FakeClock, FakeTMS
+from evals.judge import judge
+from evals.judge import markdown as judge_markdown
 from evals.quality import summarize as summarize_quality
 from evals.scoring import Run, Score, score
 from evals.variants import generate as generate_variants
@@ -121,6 +123,8 @@ def main(argv: list[str] | None = None) -> int:
                          "2 = evals/unseen_cases_2.jsonl (fresh). A baseline, not a gate: never tune on the newest batch")
     ap.add_argument("--reply-mode", default="llm", choices=["llm", "template"],
                     help="llm: the LLM rewords replies (only with an LLM provider); template: fixed text")
+    ap.add_argument("--judge", type=int, default=0, metavar="N",
+                    help="rate N transcripts' naturalness with an LLM judge (needs ANTHROPIC_API_KEY)")
     ap.add_argument("--min-pass", type=float, default=0.0, help="exit 1 if the pass rate is below this")
     ap.add_argument("-v", "--verbose", action="store_true", help="print transcripts of failures")
     ap.add_argument("--no-report", action="store_true")
@@ -155,6 +159,10 @@ def main(argv: list[str] | None = None) -> int:
     elapsed = time.time() - started
 
     report = build_report(results, args, elapsed, fake, clock.slept)
+    if args.judge and settings.anthropic_api_key:
+        verdict = judge([run for run, _ in results], args.judge, settings.anthropic_api_key)
+        report["markdown"] += "\n\n" + judge_markdown(verdict)
+        report["summary"]["naturalness"] = verdict["avg"]
     print(report["markdown"])
     if args.verbose or args.only:
         for run, sc in results:

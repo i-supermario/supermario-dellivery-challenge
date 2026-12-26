@@ -115,3 +115,39 @@ def test_reply_models_build_openrouter_clients_only_with_a_key() -> None:
     tamil = router.pick("ta")
     assert isinstance(tamil, OpenRouterProvider) and tamil.model == "sarvamai/sarvam-m"
     assert get_completer(Settings(**base, openrouter_api_key=""), RulesProvider()) is None  # no key: plain default
+
+
+def test_earlier_messages_reach_the_prompt_without_names_or_address_data() -> None:
+    llm = FakeLLM()
+    earlier = ["Hi Ravi, this is Dellivery about your Plum order.", "So the new address is Flat 3, 400001. Right?",
+               "Which day works for you?"]
+    phrase(llm, "ask_slot", "Great, Tue, 22 Dec it is. Morning, afternoon or evening?", "en", "tue", "friendly", FACTS,
+           private=["Ravi"], earlier=earlier)
+    line = next(ln for ln in llm.prompts[0].splitlines() if ln.startswith("EARLIER:"))
+    assert "[name], this is Dellivery" in line and "Which day works" in line
+    assert "Ravi" not in line and "400001" not in line
+
+
+def test_booking_confirmation_is_worded(db, fake_tms, deps) -> None:  # type: ignore[no-untyped-def]
+    from dataclasses import replace
+
+    llm = FakeLLM()
+    d = replace(deps, phraser=llm)
+    fake_tms.add_ndr(make_ndr("AWB1"))
+    shipment, _ = svc.upsert_shipment(db, svc.get_or_create_tenant(db, "k"), fake_tms.ndrs["AWB1"])
+    db.commit()
+    conv, _ = svc.start_conversation(db, shipment, MONDAY_10AM, d.settings, llm)
+    svc.handle_customer_message(db, conv.id, "tomorrow evening", MONDAY_10AM, d)
+    [done] = svc.handle_customer_message(db, conv.id, "yes", MONDAY_10AM, d)
+    assert done.startswith("Sure! Done!") and fake_tms.writes_for("AWB1")
+    assert "EARLIER: " in llm.prompts[-1] and "EARLIER: (none)" not in llm.prompts[-1]
+
+
+def test_tomorrow_is_allowed_only_when_the_date_is_tomorrow() -> None:
+    from datetime import date
+
+    facts = Facts("Plum", 499, "CUSTOMER_NOT_REACHABLE", "1800-419-0000", today=date(2026, 12, 21))  # a Monday
+    ok = "Done! See you tomorrow, Tue, 22 Dec, evening (4-8pm). Okay?"
+    assert check(ok, REF, "en", facts) is None
+    facts.today = date(2026, 12, 20)  # then 22 Dec is the day after tomorrow
+    assert check(ok, REF, "en", facts) == "added today/tomorrow"

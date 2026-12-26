@@ -8,6 +8,7 @@ day or slot, promises money, links out, or switches language; then the template 
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from datetime import date, timedelta
 from typing import Any, Protocol
 
 import structlog
@@ -15,15 +16,15 @@ import structlog
 from app.config import Settings
 from app.llm import OpenRouterProvider, Usage
 from app.nlu import _DAY0, _DAY1, _DAY2, contains_promise, detect_language, detect_script_language
-from app.templates import MONTHS, SLOT_NAMES, WEEKDAYS
+from app.templates import MONTHS, SLOT_NAMES, WEEKDAYS, format_date
 
 log = structlog.get_logger()
 
 # Legal or exact-wording replies: STOP, abuse, money, the address read-back, and what was written to the TMS.
+# done_reattempt and handoff are worded: check() still keeps their date, slot and phone number exact.
 LOCKED_KEYS = {
     "opt_out_confirm", "close_polite", "no_promise", "confirm_address", "pincode_invalid", "pincode_unserviceable",
-    "done_reattempt", "done_address", "done_prepaid", "done_rto", "write_pending", "write_failed", "already_done",
-    "handoff",
+    "done_address", "done_prepaid", "done_rto", "write_pending", "write_failed", "already_done",
 }
 _EXTRA_BANNED = re.compile(
     r"guarantee|promise|compensat|coupon|voucher|\bfree\b|\bgift|offer|मुफ़्त|मुफ्त|फ्री|गारंटी|मुआवज़ा|कूपन|"
@@ -66,7 +67,17 @@ not guess: the REFERENCE already says what we can help with.
 - Keep every [[n]] token and every KEEP item exactly as written.
 - Reply only in {language}. {tone} At most 3 short sentences. No emoji, no sign-off, no greeting unless the \
 REFERENCE has one.
-- Output only the message text."""
+- EARLIER lists what you already sent in this chat: do not reuse their openings or stock phrases ("Sorry", "Got it", \
+"Thank you"), and never greet again. Take no date, day, time or number from EARLIER: only the REFERENCE's.
+- Output only the message text.
+
+Style: a helpful person texting on WhatsApp, not a form. Short, plain, everyday words; Hinglish and Tamil the way \
+people actually type them, English words like delivery, slot, order are fine. Examples of the style (not facts):
+- English: "No worries! Which day works for you: Tue, Wed or Thu?"
+- Hinglish: "Koi baat nahi! Kaunsa din theek rahega: Mangalvaar, Budhvaar ya Guruvaar?"
+- Hindi: "कोई बात नहीं! आपके लिए कौन सा दिन ठीक रहेगा: मंगलवार, बुधवार या गुरुवार?"
+- Tamil: "பரவாயில்லை! எந்த நாள் உங்களுக்கு வசதி: செவ்வாய், புதன் அல்லது வியாழன்?"
+"""
 
 _TONE = {"friendly": "Warm and friendly.", "formal": "Polite and formal (use aap/நீங்கள் forms)."}
 
@@ -77,6 +88,7 @@ class Facts:
     cod_amount: float
     reason_code: str
     ops_contact: str
+    today: date | None = None  # lets "tomorrow" through when the reply's date is tomorrow
 
     def lines(self) -> str:
         return (f"brand: {self.brand}; payment: cash on delivery, Rs {int(self.cod_amount)}; "
@@ -126,7 +138,9 @@ def check(candidate: str, reference: str, lang: str, facts: Facts | None = None,
         return "added a day or month"
     if _found(_SLOT_WORDS, reference) != _found(_SLOT_WORDS, candidate):
         return "changed the time slot"
-    if _relative_days(candidate) - _relative_days(reference):
+    today = facts.today if facts else None
+    true_days = {f"d{i}" for i in range(3) if today and format_date(today + timedelta(days=i), lang) in reference}
+    if _relative_days(candidate) - _relative_days(reference) - true_days:
         return "added today/tomorrow"
     if "?" in reference and "?" not in candidate:
         return "dropped the question"
@@ -137,15 +151,19 @@ def check(candidate: str, reference: str, lang: str, facts: Facts | None = None,
 
 
 _PINCODE = re.compile(r"(?<!\d)\d{6}(?!\d)")
+# Earlier agent messages that may hold address data (read-back, pincode errors) never go to the LLM.
+_ADDRESS_HINT = re.compile(r"\d{5}|pincode|पिनकोड|பின்கோடு|address|पता|முகவரி", re.I)
 
 
 def phrase(completer: Phraser | None, key: str, reference: str, lang: str, customer_text: str | None, tone: str,
-           facts: Facts, private: Sequence[str] = (), keep: Sequence[str] = ()) -> tuple[str, Usage | None, dict[str, Any]]:
+           facts: Facts, private: Sequence[str] = (), keep: Sequence[str] = (),
+           earlier: Sequence[str] = ()) -> tuple[str, Usage | None, dict[str, Any]]:
     """(text to send, LLM usage or None, timeline detail). Never raises: any problem sends the reference.
 
     customer_text None = do not reword (address turn); "" = nothing to answer (opener, reminder).
     private: values (the customer's name) swapped for [[n]] tokens, so they never reach the LLM, and put back after.
     keep: strings the reworded reply must contain (the brand in the opener).
+    earlier: the agent's previous messages in this chat, oldest first, so the reply doesn't repeat them.
     """
     if isinstance(completer, ByLanguage):
         completer = completer.pick(lang)
@@ -158,10 +176,12 @@ def phrase(completer: Phraser | None, key: str, reference: str, lang: str, custo
         tokens[f"[[{len(tokens) + 1}]]"] = value
         reference = reference.replace(value, f"[[{len(tokens)}]]")
     keep = [*keep, *tokens]
+    names = sorted({v for v in private if len(v) >= 3}, key=len, reverse=True)
+    history = [_hide(m, names) for m in earlier[-3:] if not _ADDRESS_HINT.search(m)]
     system = SYSTEM_PROMPT.format(language=_LANG_NAME.get(lang, "English"), tone=_TONE.get(tone, _TONE["friendly"]))
     said = customer_text[:500] or "(nothing: this message starts the chat or follows their silence)"
-    user = (f"FACTS: {facts.lines()}\nCustomer wrote: {said}\nKEEP: {', '.join(keep) or '(none)'}\n"
-            f"REFERENCE: {reference}")
+    user = (f"FACTS: {facts.lines()}\nEARLIER: {' | '.join(history) or '(none)'}\nCustomer wrote: {said}\n"
+            f"KEEP: {', '.join(keep) or '(none)'}\nREFERENCE: {reference}")
     try:
         text, usage = completer.complete(system, user)
     except Exception as e:
@@ -173,6 +193,12 @@ def phrase(completer: Phraser | None, key: str, reference: str, lang: str, custo
         log.info("phrasing_rejected", key=key, reason=reason)
         return _restore(reference, tokens), usage, {"key": key, "result": "fallback", "reason": reason}
     return _restore(text, tokens), usage, {"key": key, "result": "llm"}
+
+
+def _hide(text: str, names: Sequence[str]) -> str:
+    for name in names:
+        text = text.replace(name, "[name]")
+    return text
 
 
 def _restore(text: str, tokens: dict[str, str]) -> str:
