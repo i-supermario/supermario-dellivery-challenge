@@ -94,6 +94,7 @@ All settings are environment variables; see [.env.example](.env.example). The im
 | `LLM_MODEL` | `claude-opus-5-5` | Recommended: `claude-haiku-5-5`: passes every eval behind rules-first, at about Rs 0.02 per LLM call. Its price is looked up from a table checked against Anthropic's pricing page (`app/llm.py`); the app refuses to start with a Claude model that has no known price. |
 | `LLM_USD_PER_MTOK_IN`, `LLM_USD_PER_MTOK_OUT` | from the table | Only for a model not in the price table, or a negotiated rate |
 | `USD_TO_INR` | `92.85` | ECB reference rate on 23 Dec 2026. Set your card's rate so the Rs cost figures match the bill |
+| `REPLY_MODE` | `llm` | `llm` = the LLM rewords each templated reply, checked by `phrasing.check` (the template goes out if a check fails; some replies, such as the opt-out confirmation, always use the template); `template` = plain templates. With `LLM_PROVIDER=rules` it is always templates. |
 | `OPT_OUT_SCOPE` | `phone` | `shipment` on the sandbox deployment, because every sandbox NDR has the same phone number |
 | `RUN_WORKER_IN_API` | `false` | `true` for a single-service deploy |
 | `OPS_USERS`, `SESSION_SECRET`, `COOKIE_SECURE` | dev values | console logins and the session cookie. The app refuses to start with the default secret when `COOKIE_SECURE=true`. |

@@ -63,7 +63,7 @@ mode: agent ⇄ human (Take over / Hand back), orthogonal to state
 
 ## Data model
 
-Six tables. Times are stored as UTC.
+Seven tables. Times are stored as UTC.
 
 | Table | Key columns | Notes |
 |---|---|---|
@@ -72,6 +72,7 @@ Six tables. Times are stored as UTC.
 | `conversations` | id (UUID), shipment_id, state, mode, language, pending (JSON), outcome (JSON), unclear_count, needs_attention, attention_reason, llm_tokens_in/out, llm_cost_inr, last_agent_at, last_customer_at, reminder_sent_at, created_at, resolved_at | The UUID is unguessable, so it doubles as the customer chat link. |
 | `messages` | conversation_id, role (customer / agent / ops), text | Full transcript |
 | `events` | shipment_id, conversation_id, type, detail (JSON) | The per-shipment timeline. Types: ndr_received, conversation_started, msg_in/out, understood, pincode_checked, outcome_confirmed, tms_write_queued / ok / ok_verified / retry_scheduled / failed / duplicate_ignored, reminder_sent, handoff, takeover, handback, ops_message, opt_out, send_blocked_opted_out, … |
+| `brand_settings` | brand (unique), tone, allowed_actions, languages, updated_by | Per-brand overrides of the defaults in `brands.py`, edited at `/ops/brands`. A null field means "use the default". |
 | `tms_writes` | idempotency_key (unique), shipment_id, action, payload, status (pending / done / failed), attempts, next_attempt_at, last_error, response | Transactional outbox. The unique key makes a double booking impossible at the DB level. |
 
 ## How the hard parts are handled
@@ -121,7 +122,7 @@ The language sticks to the conversation. Templates exist in all four. Date words
 
 | Choice | Why | Cost |
 |---|---|---|
-| The LLM extracts, code decides, templates reply (the LLM may reword a template; `phrasing.check` rejects any change to date, slot, numbers, or a promise) | It can't promise anything, every rule is unit-tested, cost is about 1 short call per customer message, and the offline extractor works with no vendor at all | Replies are less chatty. New phrasing needs a template in 4 languages. |
+| The LLM extracts, code decides, templates reply (the LLM may reword a template; `phrasing.check` rejects any change to date, slot, numbers, or a promise) | It can't promise anything, every rule is unit-tested, cost is one short rewording call per reply, plus an extraction call only when the rules can't read the turn, and the offline extractor works with no vendor at all | Replies stay close to the templates. New phrasing needs a template in 4 languages. |
 | Rules extractor as the default, Claude optional | No PII leaves the server, no cost, deterministic grading | The rules were tuned on the sample data. Hidden phrasings may need the LLM (switch with `LLM_PROVIDER=anthropic`). |
 | Polling instead of the webhook | Karan: the webhook drops events. Polling is simpler and self-healing. | Up to the poll interval of delay (5 min here, well inside the 30-min target) |
 | Outbox table + inline dispatch | The eval contract needs the write done before replying, and the outbox survives crashes | Somewhat more code than a direct call |
