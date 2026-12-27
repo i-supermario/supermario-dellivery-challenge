@@ -5,16 +5,22 @@ When a cash-on-delivery parcel fails (an NDR), an agent chats with the customer 
 - **Live:** https://supermario-dellivery-challenge-production.up.railway.app (ops console at [`/ops`](https://supermario-dellivery-challenge-production.up.railway.app/ops), OpenAPI at [`/docs`](https://supermario-dellivery-challenge-production.up.railway.app/docs))
 - **Design:** [ARCHITECTURE.md](ARCHITECTURE.md) · **Discovery note:** [docs/discovery.md](docs/discovery.md)
 
-## Test logins
+## Setup
 
-| User | Password | Role |
-|---|---|---|
-| `ops` | `ops123` | NDR desk agent |
-| `lead` | `lead123` | desk lead |
+Needs Python 3.12 + [uv](https://docs.astral.sh/uv/) and Node 22.
 
-These are pilot test accounts, set with `OPS_USERS`.
+```bash
+cp .env.example backend/.env          # set TMS_API_KEY to a sandbox key if you want polling / "Simulate NDR"
+cd web && npm ci && npm run build && cd ..      # FastAPI serves web/dist
+cd backend
+uv sync
+uv run alembic upgrade head
+uv run uvicorn app.main:app --reload            # http://localhost:8000
+```
 
-## Test hooks (enabled with `EVAL_HOOKS_ENABLED=true`)
+Production-like stack (API + separate worker + Postgres): `docker compose up --build`. Checks: `make check` (lint, types, tests, eval gates).
+
+### Try the test hooks (`EVAL_HOOKS_ENABLED=true`)
 
 ```bash
 # 1. a sandbox key + a test NDR in the TMS
@@ -35,55 +41,26 @@ The second call returns only after the TMS write has finished (or been safely qu
 
 `backend/scripts/smoke.py --base-url $APP` runs six scenarios like this against the real sandbox. Each checks that exactly one matching write reached the TMS.
 
-## Run locally
+### Deploy (Railway)
 
-Needs Python 3.12 + [uv](https://docs.astral.sh/uv/) and Node 22.
+1. New project → deploy from this GitHub repo. `railway.toml` tells it to build the `Dockerfile` and health-check `/healthz`. Add **Postgres** and reference its `DATABASE_URL` in the app service.
+2. Set these variables:
+   - `EVAL_HOOKS_ENABLED=true`
+   - `RUN_WORKER_IN_API=true`
+   - `OPT_OUT_SCOPE=shipment`
+   - `TMS_API_KEY=<sandbox key>`
+   - `SESSION_SECRET=<random>`
+   - `COOKIE_SECURE=true`
+   - `LOG_JSON=true`
+   - optionally `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`
+3. Health check path: `/healthz`. Migrations run on start.
+4. Verify:
+   - `uv run python scripts/smoke.py --base-url https://<app>`
+   - open `/ops` in an incognito window
 
-```bash
-cp .env.example backend/.env          # set TMS_API_KEY to a sandbox key if you want polling / "Simulate NDR"
-cd web && npm ci && npm run build && cd ..      # FastAPI serves web/dist
-cd backend
-uv sync
-uv run alembic upgrade head
-uv run uvicorn app.main:app --reload            # http://localhost:8000
-# frontend dev with hot reload instead: (cd web && npm run dev)  → http://localhost:5173, proxies /api
-```
+## .env.example
 
-Production-like stack (API + separate worker + Postgres): `docker compose up --build`.
-
-### Local first, then production
-
-Production (Railway) redeploys on every push to `main`, so changes are proven locally first, on a branch.
-
-| Step | Command | What it proves |
-|---|---|---|
-| 1. Change on a branch | `git switch -c fix/<name>` | `main` = what graders see |
-| 2. Fast checks | `make check` | lint, types, 156 tests, eval gates (samples, flaky TMS, 1,475 variants) |
-| 3. Run it | `make dev` → http://localhost:8000/ops | the real app and worker against the TMS sandbox |
-| 4. Live scenarios | `make smoke-local` (with `make dev` running) | 6 conversations through the eval hooks, each checked by reading the TMS back |
-| 5. Click through | [docs/manual-tests.md](docs/manual-tests.md): 24 cases, Simulate NDR → chat → the conversation's **TMS writes** | the agent resolves (or safely refuses) each case, and the TMS holds exactly what was confirmed |
-| 6. CI | `git push -u origin fix/<name>` | the same checks plus the Postgres migration and the secrets scan |
-| 7. Release | merge into `main` | Railway deploys |
-| 8. Verify production | `make smoke-prod` | the same 6 scenarios against the live URL |
-
-Local `backend/.env` for this loop:
-- `TMS_API_KEY`: a sandbox key **different from production's**, so local tests never show up in the production console.
-- `POLL_NDRS=false`: the worker does not import the sandbox's 2,000 seeded NDRs. Use "Simulate NDR" to create one at a time.
-- `REMINDER_AFTER_MIN=2`, `HANDOFF_AFTER_MIN=4`: the reminder and the handoff happen within minutes.
-- `EVAL_HOOKS_ENABLED=true`, `OPT_OUT_SCOPE=shipment`: same as production.
-
-Checks:
-
-```bash
-cd backend
-uv run pytest -q              # 156 tests, including the eval-harness gates
-uv run ruff check . && uv run mypy app evals
-uv run python -m evals.run --extra --flaky -v   # full eval report with transcripts of failures
-```
-
-## Configuration
-
-All settings are environment variables; see [.env.example](.env.example). The important ones:
+Every setting is an environment variable. Copy [.env.example](.env.example) to `backend/.env`; it documents each one. The important ones:
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -103,22 +80,14 @@ All settings are environment variables; see [.env.example](.env.example). The im
 
 Per-brand tone, allowed actions and languages: defaults in [backend/app/brands.py](backend/app/brands.py), per-brand overrides in the `brand_settings` table, edited in the ops console at `/ops/brands`.
 
-## Deploy (Railway)
+## Test logins
 
-1. New project → deploy from this GitHub repo. `railway.toml` tells it to build the `Dockerfile` and health-check `/healthz`. Add **Postgres** and reference its `DATABASE_URL` in the app service.
-2. Set these variables:
-   - `EVAL_HOOKS_ENABLED=true`
-   - `RUN_WORKER_IN_API=true`
-   - `OPT_OUT_SCOPE=shipment`
-   - `TMS_API_KEY=<sandbox key>`
-   - `SESSION_SECRET=<random>`
-   - `COOKIE_SECURE=true`
-   - `LOG_JSON=true`
-   - optionally `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`
-3. Health check path: `/healthz`. Migrations run on start.
-4. Verify:
-   - `uv run python scripts/smoke.py --base-url https://<app>`
-   - open `/ops` in an incognito window
+| User | Password | Role |
+|---|---|---|
+| `ops` | `ops123` | NDR desk agent |
+| `lead` | `lead123` | desk lead |
+
+These are pilot test accounts, set with `OPS_USERS`.
 
 ## Feature status
 
@@ -144,50 +113,13 @@ Per-brand tone, allowed actions and languages: defaults in [backend/app/brands.p
 | **M6** PII masked in LLM prompts and logs | ✅ | `app/privacy.py`, structlog processor |
 | M6 Never promises refunds or discounts | ✅ | discount guard + `no_promise` template; LLM rewordings that mention money are rejected (`phrasing.check`); promise scan test |
 | M6 STOP opt-out (TMS write, never messaged again) | ✅ | guard + `send()` block |
-| **G1** Eval harness + ₹ per rescue | ✅ | `backend/evals/`, reports in `backend/evals/reports/` |
+| **G1** Eval harness + ₹ per rescue | ✅ | `backend/evals/`. Production setup (rules-first + Claude Haiku 5.5): 320/320 on the 300 samples + 20 edge cases, the same with a flaky TMS and 0 duplicate writes, 1,495/1,495 with generated variants. Unseen batch: 33/40 at first run (the honest guess for hidden chats), 40/40 now. ₹0.07 per rescued shipment (₹0 rules only). Report: [latest_anthropic.md](backend/evals/reports/latest_anthropic.md) |
 | **G2** Per-brand config | ✅ | defaults in `brands.py`, overrides in `brand_settings`, editable at `/ops/brands` |
 | Bonus: pincode serviceability check | ✅ | `GET /v1/pincodes` before every address write |
 | Bonus: Hindi and Tamil script replies | ✅ | templates |
 | Bonus: outbound voice call | ❌ not built | Silent customers go to the desk queue instead |
 | Real WhatsApp channel | ❌ out of scope | WhatsApp-style web chat at `/chat/:id` |
-
-## Eval results
-
-Frozen clock, fake TMS. Production runs rules-first + Claude Haiku 5.5: the rules answer most turns, and the LLM only sees unclear or off-topic ones (never an address). The production run's report (accuracy per action and language, ₹ per rescue) is [backend/evals/reports/latest_anthropic.md](backend/evals/reports/latest_anthropic.md). The rules-only column reruns in about a second with `uv run python -m evals.run --extra`, and CI checks it on every push.
-
-| Run | Rules only | Rules-first + Haiku |
-|---|---|---|
-| 300 samples + 20 hand-written edge cases | **320 / 320** | **320 / 320** |
-| Same, flaky TMS (random 500s, 429s, lost write responses) | **320 / 320**, 0 duplicate writes | **320 / 320**, 0 duplicate writes |
-| Plus 1,475 generated variants (recombined, one piece per message, rephrased, no punctuation, 4 languages) | **1,495 / 1,495** | **1,495 / 1,495** |
-| Unseen batch 2: 40 fresh cases, run once before any fix | 29 / 40 at first run, **38 / 40** now | 33 / 40 at first run, **40 / 40** now |
-
-Honest caveat: the rules were built while looking at the samples, and batch 2 has since informed fixes too, so the "first run" numbers are the best guess for hidden conversations. Naturalness with Haiku rewording (Claude Sonnet as judge, 1-5): 3.41 on the samples (en 3.45, hinglish 3.40, hi 3.31, ta 3.50), 3.48 on batch 2. Judge it with `--judge N`, per language with `--lang hi,ta`.
-
-**₹ per rescued shipment** (measured, Rs 92.85/USD):
-- Rules only: **₹0**.
-- Rules-first + Haiku: **₹0.07** on the samples (₹0.10 on the harder unseen batch). About 4% of sample turns reach the LLM.
-- The ops console's metrics page shows the live figure.
-
-## Known limitations
-
-- Hidden conversations will score lower than the tuned evals (see the first-run numbers above).
-- Hindi and Tamil lines were reviewed by an LLM (Claude Opus), not yet by a native speaker.
-- The address read-back uses the city from the NDR, because the TMS pincode endpoint returns no city.
-- The rate limiter lives in memory, per process. Move it to Redis or Postgres if the API runs as more than one replica.
-- No outbound voice call: silent customers get one reminder, then go to the ops desk.
-
-## Repository layout
-
-```
-backend/app/        FastAPI app: tms.py, writeback.py, agent.py, nlu.py, llm.py, templates.py, conversations.py, worker.py, routes_*.py
-backend/evals/      eval harness: run.py, fake_tms.py, scoring.py, quality.py, judge.py, extra_cases.jsonl, unseen_cases_2.jsonl, variants.py, data/, reports/
-backend/tests/      pytest suite
-backend/scripts/    smoke.py (live check against the real sandbox)
-backend/migrations/ Alembic
-web/                React + Vite: ops console and customer chat
-docs/discovery.md   M1
-```
+| Limits | ⚠️ | The rules were tuned on the samples, so hidden chats will score lower. Hindi and Tamil lines are not yet checked by a native speaker. The address read-back uses the NDR's city (the pincode API returns none). The rate limiter is in memory, per process. |
 
 ## AI usage log
 
