@@ -64,7 +64,7 @@ Confirm with the customer, write to the TMS exactly once, and show everything to
 - the TMS webhook: Karan says it drops events, so we poll instead.
 - the payment link itself: the TMS sends it.
 - voice calls
-- brand self-service config UI
+- brand self-service config UI: brands do not log in. The desk lead edits per-brand settings at `/ops/brands`.
 - multi-region scale-out
 
 ## Risks and how we handle them

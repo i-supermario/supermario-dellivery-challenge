@@ -141,7 +141,7 @@ Per-brand tone, allowed actions and languages: defaults in [backend/app/brands.p
 | M5 Conversation view, human takeover / hand back | ✅ | `/ops/c/:id` |
 | M5 Metrics: contacted, resolved, rescued %, median time to resolve, ₹ per rescue | ✅ | `/ops/metrics`, `app/metrics.py` |
 | **M6** PII masked in LLM prompts and logs | ✅ | `app/privacy.py`, structlog processor |
-| M6 Never promises refunds or discounts | ✅ | template-only replies + promise scan test |
+| M6 Never promises refunds or discounts | ✅ | discount guard + `no_promise` template; LLM rewordings that mention money are rejected (`phrasing.check`); promise scan test |
 | M6 STOP opt-out (TMS write, never messaged again) | ✅ | guard + `send()` block |
 | **G1** Eval harness + ₹ per rescue | ✅ | `backend/evals/`, reports in `backend/evals/reports/` |
 | **G2** Per-brand config | ✅ | defaults in `brands.py`, overrides in `brand_settings`, editable at `/ops/brands` |
