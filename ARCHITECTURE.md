@@ -121,7 +121,7 @@ The language sticks to the conversation. Templates exist in all four. Date words
 
 | Choice | Why | Cost |
 |---|---|---|
-| The LLM extracts, code decides, templates reply | It can't promise anything, every rule is unit-tested, cost is about 1 short call per customer message, and the offline extractor works with no vendor at all | Replies are less chatty. New phrasing needs a template in 4 languages. |
+| The LLM extracts, code decides, templates reply (the LLM may reword a template; `phrasing.check` rejects any change to date, slot, numbers, or a promise) | It can't promise anything, every rule is unit-tested, cost is about 1 short call per customer message, and the offline extractor works with no vendor at all | Replies are less chatty. New phrasing needs a template in 4 languages. |
 | Rules extractor as the default, Claude optional | No PII leaves the server, no cost, deterministic grading | The rules were tuned on the sample data. Hidden phrasings may need the LLM (switch with `LLM_PROVIDER=anthropic`). |
 | Polling instead of the webhook | Karan: the webhook drops events. Polling is simpler and self-healing. | Up to the poll interval of delay (5 min here, well inside the 30-min target) |
 | Outbox table + inline dispatch | The eval contract needs the write done before replying, and the outbox survives crashes | Somewhat more code than a direct call |
@@ -135,12 +135,13 @@ The language sticks to the conversation. Templates exist in all four. Date words
 **"You rescheduled my customer to the wrong day" (role-play with Ritu).**
 1. Open the shipment in the console. The timeline shows each piece of evidence with a timestamp:
    - what the customer typed (`msg_in`)
-   - what we understood (`understood`, with the extracted day offset)
-   - the exact read-back we sent ("To confirm: we will deliver on Thu, 24 Dec, morning. Is that correct?")
-   - the customer's "yes"
+   - what we understood (`understood`: intent, and whether the rules or the LLM read it)
+   - whether the LLM reworded the reply, and whether `check()` let it through (`reply_worded`)
+   - the exact read-back we sent ("So that's Thu, 24 Dec, morning. Shall I book it?")
+   - the customer's "yes", then `outcome_confirmed` with the date and slot we booked
    - the TMS write: payload, idempotency key, attempts
 2. Two possible outcomes:
-   - The customer confirmed the wrong date: own it anyway. Read-backs should show the weekday **and** date (they do), and ops can re-book.
+   - The customer confirmed the wrong date: own it anyway. The read-back shows the weekday **and** the date. The desk re-books in the TMS: our key is one per NDR and action, so our system will not send a second re-attempt by design. A "correct booking" button in the console is the first thing to add.
    - We wrote something other than what was confirmed: that's a bug. Add the phrase to `extra_cases.jsonl`, fix it, and the eval gate stops a regression.
 3. Either way, no double booking happened: one key per NDR.
 
